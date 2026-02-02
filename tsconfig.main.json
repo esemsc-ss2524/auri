@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "outDir": "./dist/main",
+    "declaration": false,
+    "jsx": "react"
+  },
+  "include": ["src/main/**/*", "src/shared/**/*"]
+}

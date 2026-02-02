@@ -44,7 +44,7 @@ Auri is a generative desktop assistant for Ubuntu that transforms screenshots in
                               │      External APIs      │
                               │  ┌──────────────────┐   │
                               │  │   LLM Service    │   │
-                              │  │  (OpenAI/Local)  │   │
+                              │  │  (Gemini Flash)  │   │
                               │  └──────────────────┘   │
                               │  ┌──────────────────┐   │
                               │  │  Calendar APIs   │   │
