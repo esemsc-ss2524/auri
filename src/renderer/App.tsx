@@ -3,7 +3,7 @@ import type { ScreenshotData, OverlayStatus } from '../shared/types';
 
 export function App() {
   const [screenshot, setScreenshot] = useState<ScreenshotData | null>(null);
-  const [status, setStatus] = useState<OverlayStatus>('loading');
+  const [status, setStatus] = useState<OverlayStatus>('ready');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {

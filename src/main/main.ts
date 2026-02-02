@@ -22,10 +22,17 @@ const createWindow = (): void => {
   // Load the renderer
   if (isDev) {
     mainWindow.loadURL('http://localhost:5173');
-    mainWindow.webContents.openDevTools();
+    // DevTools can be opened with F12 or Ctrl+Shift+I
   } else {
     mainWindow.loadFile(path.join(__dirname, '../../renderer/index.html'));
   }
+
+  // Register keyboard shortcut to toggle DevTools
+  mainWindow.webContents.on('before-input-event', (_event, input) => {
+    if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) {
+      mainWindow?.webContents.toggleDevTools();
+    }
+  });
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
