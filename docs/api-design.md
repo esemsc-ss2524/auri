@@ -306,7 +306,7 @@ declare global {
 
 interface LLMService {
   analyze(imageBase64: string): Promise<AnalysisResult>;
-  setProvider(provider: 'openai' | 'anthropic' | 'local'): void;
+  setProvider(provider: 'gemini' | 'anthropic' | 'local'): void;
   setModel(model: string): void;
 }
 
@@ -382,25 +382,59 @@ interface CompletionRequest {
   temperature?: number;
 }
 
-// OpenAI Provider
-class OpenAIProvider implements LLMProvider {
-  private client: OpenAI;
+// Gemini Provider (Primary - using Gemini 2.5 Flash Lite)
+class GeminiProvider implements LLMProvider {
+  private apiKey: string;
+  private model: string;
 
-  constructor(apiKey: string) {
-    this.client = new OpenAI({ apiKey });
+  constructor(apiKey: string, model = 'gemini-2.5-flash-lite') {
+    this.apiKey = apiKey;
+    this.model = model;
   }
 
   async complete(request: CompletionRequest): Promise<CompletionResponse> {
-    const response = await this.client.chat.completions.create({
-      model: 'gpt-4o',
-      messages: request.messages,
-      response_format: request.response_format,
-      max_tokens: request.max_tokens ?? 1000,
+    const { GoogleGenerativeAI } = await import('@google/generative-ai');
+    const genAI = new GoogleGenerativeAI(this.apiKey);
+    const model = genAI.getGenerativeModel({ model: this.model });
+
+    // Convert messages to Gemini format
+    const parts = request.messages.flatMap(msg => {
+      if (Array.isArray(msg.content)) {
+        return msg.content.map(part => {
+          if (part.type === 'text') {
+            return { text: part.text };
+          } else if (part.type === 'image_url') {
+            // Extract base64 data from data URL
+            const base64Data = part.image_url.url.split(',')[1];
+            return {
+              inlineData: {
+                mimeType: 'image/png',
+                data: base64Data,
+              },
+            };
+          }
+          return { text: '' };
+        });
+      }
+      return [{ text: msg.content as string }];
+    });
+
+    const result = await model.generateContent({
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        maxOutputTokens: request.max_tokens ?? 1000,
+        responseMimeType: request.response_format?.type === 'json_object'
+          ? 'application/json'
+          : 'text/plain',
+      },
     });
 
     return {
-      content: response.choices[0].message.content,
-      usage: response.usage,
+      content: result.response.text(),
+      usage: {
+        promptTokens: result.response.usageMetadata?.promptTokenCount,
+        completionTokens: result.response.usageMetadata?.candidatesTokenCount,
+      },
     };
   }
 }

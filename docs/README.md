@@ -54,7 +54,7 @@ Auri transforms passive screenshots into actionable workflows. When a user takes
 |-------|------------|---------|
 | Desktop | Electron | Cross-platform desktop app |
 | UI | React + Tambo | Dynamic UI rendering |
-| AI | OpenAI GPT-4V | Vision & classification |
+| AI | Gemini 2.5 Flash Lite | Vision & classification |
 | File System | chokidar | Screenshot detection |
 
 ### Supported Content Types
@@ -131,8 +131,8 @@ See [Creating New Components](./tambo-integration.md#creating-new-components) fo
 │              │  └────┬─────┘  │                     │
 │              │       ▼        │                     │
 │              │  ┌──────────┐  │    ┌─────────────┐  │
-│              │  │ Overlay  │◀─┼───▶│   OpenAI    │  │
-│              │  │ Windows  │  │    │   GPT-4V    │  │
+│              │  │ Overlay  │◀─┼───▶│   Gemini    │  │
+│              │  │ Windows  │  │    │  2.5 Flash  │  │
 │              │  └────┬─────┘  │    └─────────────┘  │
 │              │       ▼        │                     │
 │              │  ┌──────────┐  │                     │

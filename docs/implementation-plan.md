@@ -511,8 +511,9 @@ Send screenshots to LLM for classification and data extraction.
 #### 4.1 Create LLM Service
 ```typescript
 // src/main/services/llm.ts
-import OpenAI from 'openai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import fs from 'fs/promises';
+import path from 'path';
 
 interface AnalysisResult {
   classification: {
@@ -529,10 +530,12 @@ interface AnalysisResult {
 }
 
 export class LLMService {
-  private client: OpenAI;
+  private genAI: GoogleGenerativeAI;
+  private model: string;
 
-  constructor(apiKey: string) {
-    this.client = new OpenAI({ apiKey });
+  constructor(apiKey: string, model = 'gemini-2.5-flash-lite') {
+    this.genAI = new GoogleGenerativeAI(apiKey);
+    this.model = model;
   }
 
   async analyze(imagePath: string): Promise<AnalysisResult> {
@@ -540,30 +543,34 @@ export class LLMService {
     const imageBuffer = await fs.readFile(imagePath);
     const base64Image = imageBuffer.toString('base64');
 
-    const response = await this.client.chat.completions.create({
-      model: 'gpt-4o',
-      messages: [
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: this.getPrompt(),
+    // Detect mime type from extension
+    const ext = path.extname(imagePath).toLowerCase();
+    const mimeType = ext === '.png' ? 'image/png' :
+                     ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' :
+                     'image/png';
+
+    const model = this.genAI.getGenerativeModel({ model: this.model });
+
+    const result = await model.generateContent({
+      contents: [{
+        role: 'user',
+        parts: [
+          { text: this.getPrompt() },
+          {
+            inlineData: {
+              mimeType,
+              data: base64Image,
             },
-            {
-              type: 'image_url',
-              image_url: {
-                url: `data:image/png;base64,${base64Image}`,
-              },
-            },
-          ],
-        },
-      ],
-      response_format: { type: 'json_object' },
-      max_tokens: 1000,
+          },
+        ],
+      }],
+      generationConfig: {
+        maxOutputTokens: 1000,
+        responseMimeType: 'application/json',
+      },
     });
 
-    const content = response.choices[0].message.content;
+    const content = result.response.text();
     if (!content) {
       throw new Error('Empty LLM response');
     }
@@ -620,7 +627,7 @@ let llmService: LLMService;
 
 export function setupIPC() {
   // Initialize LLM service (get API key from env or keychain)
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
   if (apiKey) {
     llmService = new LLMService(apiKey);
   }
@@ -629,7 +636,7 @@ export function setupIPC() {
     if (!llmService) {
       return {
         success: false,
-        error: 'LLM not configured. Set OPENAI_API_KEY.',
+        error: 'LLM not configured. Set GEMINI_API_KEY.',
       };
     }
 
@@ -689,13 +696,13 @@ useEffect(() => {
 ```
 
 ### Deliverable
-- Screenshot is sent to OpenAI GPT-4V
+- Screenshot is sent to Gemini 2.5 Flash Lite
 - JSON response is parsed
 - Classification and props are available
 
 ### Verification
 ```bash
-OPENAI_API_KEY=sk-... npm run dev
+GEMINI_API_KEY=your-api-key npm run dev
 # Take screenshot of a concert flyer
 # Should see classification and extracted data in overlay
 ```
