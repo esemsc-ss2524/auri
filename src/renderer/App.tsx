@@ -1,22 +1,12 @@
-import { useState, useEffect } from 'react';
-import type { ScreenshotData, OverlayStatus, AnalysisResult, Action } from '../shared/types';
+import { useState, useEffect, useMemo } from 'react';
+import { TamboProvider } from '@tambo-ai/react';
+import type { InitialTamboThreadMessage } from '@tambo-ai/react';
+import type { ScreenshotData, OverlayStatus, AnalysisResult } from '../shared/types';
+import { tamboComponents, getComponentForType } from './tambo/registry';
+import { TamboChat } from './components/TamboChat';
 
-// Icons for different classification types
-const TYPE_ICONS: Record<string, string> = {
-  event: '📅',
-  checklist: '✅',
-  receipt: '🧾',
-  note: '📚',
-  unknown: '📄',
-};
-
-const TYPE_LABELS: Record<string, string> = {
-  event: 'Event Detected',
-  checklist: 'Checklist Detected',
-  receipt: 'Receipt Detected',
-  note: 'Study Notes Detected',
-  unknown: 'Content Analyzed',
-};
+// Tambo API key from environment (injected via preload or vite env)
+const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_TAMBO_API_KEY || '';
 
 export function App() {
   const [screenshot, setScreenshot] = useState<ScreenshotData | null>(null);
@@ -39,7 +29,7 @@ export function App() {
         setActionMessage(null);
 
         try {
-          // Call LLM for analysis
+          // Call Gemini for initial analysis
           const result = await window.auriAPI.analyzeScreenshot(data.path);
 
           if (result.success && result.data) {
@@ -73,10 +63,10 @@ export function App() {
     }
   };
 
-  const handleAction = async (action: Action) => {
-    if (!window.auriAPI || !analysis) return;
+  const handleAction = async (actionId: string, payload?: unknown) => {
+    if (!window.auriAPI) return;
 
-    if (action.id === 'dismiss') {
+    if (actionId === 'dismiss') {
       handleClose();
       return;
     }
@@ -85,7 +75,8 @@ export function App() {
     setActionMessage(null);
 
     try {
-      const result = await window.auriAPI.executeAction(action.id, analysis.props);
+      const actionPayload = payload || analysis?.props;
+      const result = await window.auriAPI.executeAction(actionId, actionPayload);
 
       if (result.success) {
         setStatus('success');
@@ -107,227 +98,131 @@ export function App() {
     }
   };
 
+  // Create initial messages for Tambo thread from Gemini analysis
+  const initialMessages = useMemo<InitialTamboThreadMessage[]>(() => {
+    if (!analysis) return [];
+
+    // Create the initial assistant message with the component render request
+    return [
+      {
+        role: 'assistant' as const,
+        content: analysis.message,
+        componentName: analysis.component || getComponentForType(analysis.classification.type),
+        componentProps: analysis.props,
+      },
+    ];
+  }, [analysis]);
+
   // Get just the filename from the path
   const getFilename = (filepath: string) => {
     return filepath.split('/').pop() || filepath;
   };
 
-  // Render props based on classification type
-  const renderAnalysisContent = () => {
-    if (!analysis) return null;
-
-    const { classification, props } = analysis;
-    const type = classification.type;
-
-    switch (type) {
-      case 'event':
-        return (
-          <div className="analysis-content">
-            {props.title && <div className="prop-item prop-title">{props.title as string}</div>}
-            {props.date && (
-              <div className="prop-item">
-                <span className="prop-label">Date:</span>
-                <span className="prop-value">{props.date as string}</span>
-              </div>
-            )}
-            {props.time && (
-              <div className="prop-item">
-                <span className="prop-label">Time:</span>
-                <span className="prop-value">{props.time as string}</span>
-              </div>
-            )}
-            {props.location && (
-              <div className="prop-item">
-                <span className="prop-label">Location:</span>
-                <span className="prop-value">{props.location as string}</span>
-              </div>
-            )}
-            {props.description && (
-              <div className="prop-item prop-description">{props.description as string}</div>
-            )}
+  // Render loading/error states outside TamboProvider
+  if (status !== 'ready' || !analysis) {
+    return (
+      <div className="overlay-container">
+        <header className="overlay-header">
+          <div className="header-title">
+            <span className="logo">✨</span>
+            <span className="title">Auri</span>
           </div>
-        );
+          <button className="close-button" onClick={handleClose} title="Close (Esc)">
+            ×
+          </button>
+        </header>
 
-      case 'checklist':
-        return (
-          <div className="analysis-content">
-            {props.title && <div className="prop-item prop-title">{props.title as string}</div>}
-            {Array.isArray(props.items) && (
-              <ul className="checklist-items">
-                {(props.items as Array<{ text: string; completed: boolean }>).map((item, i) => (
-                  <li key={i} className={item.completed ? 'completed' : ''}>
-                    <span className="check">{item.completed ? '✓' : '○'}</span>
-                    <span className="text">{item.text}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        );
+        <main className="overlay-body">
+          {status === 'loading' && (
+            <div className="status-message">
+              <div className="spinner" />
+              <p>Waiting for screenshot...</p>
+            </div>
+          )}
 
-      case 'receipt':
-        return (
-          <div className="analysis-content">
-            {props.merchant && <div className="prop-item prop-title">{props.merchant as string}</div>}
-            {props.total !== undefined && (
-              <div className="prop-item prop-total">
-                <span className="currency">{(props.currency as string) || '$'}</span>
-                <span className="amount">{(props.total as number).toFixed(2)}</span>
+          {status === 'analyzing' && screenshot && (
+            <div className="status-message">
+              <div className="spinner" />
+              <p>Analyzing with Gemini...</p>
+              <span className="filename">{getFilename(screenshot.path)}</span>
+            </div>
+          )}
+
+          {status === 'executing' && (
+            <div className="status-message">
+              <div className="spinner" />
+              <p>Processing...</p>
+            </div>
+          )}
+
+          {status === 'success' && (
+            <div className="status-message success">
+              <span className="icon">✓</span>
+              <p>{actionMessage || 'Success!'}</p>
+            </div>
+          )}
+
+          {status === 'ready' && !analysis && screenshot && (
+            <div className="status-message">
+              <span className="icon">📷</span>
+              <p>No analysis data</p>
+              <button className="btn btn-secondary" onClick={handleClose}>
+                Close
+              </button>
+            </div>
+          )}
+
+          {status === 'error' && (
+            <div className="error-message">
+              <span className="icon">⚠️</span>
+              <p>{error || 'Something went wrong'}</p>
+              <div className="error-hint">
+                {error?.includes('API') ? 'Check GEMINI_API_KEY is set' : 'Try taking another screenshot'}
               </div>
-            )}
-            {props.date && (
-              <div className="prop-item">
-                <span className="prop-label">Date:</span>
-                <span className="prop-value">{props.date as string}</span>
-              </div>
-            )}
-            {Array.isArray(props.items) && props.items.length > 0 && (
-              <div className="receipt-items">
-                {(props.items as Array<{ name: string; price: number }>).slice(0, 3).map((item, i) => (
-                  <div key={i} className="receipt-item">
-                    <span className="name">{item.name}</span>
-                    <span className="price">${item.price.toFixed(2)}</span>
-                  </div>
-                ))}
-                {props.items.length > 3 && (
-                  <div className="more-items">+{props.items.length - 3} more items</div>
-                )}
-              </div>
-            )}
-          </div>
-        );
+              <button className="btn btn-secondary" onClick={handleClose}>
+                Close
+              </button>
+            </div>
+          )}
+        </main>
 
-      case 'note':
-        return (
-          <div className="analysis-content">
-            {props.topic && <div className="prop-item prop-title">{props.topic as string}</div>}
-            {Array.isArray(props.cards) && (
-              <div className="flashcards-preview">
-                <div className="flashcard-count">{props.cards.length} flashcards generated</div>
-                {(props.cards as Array<{ front: string; back: string }>).slice(0, 2).map((card, i) => (
-                  <div key={i} className="flashcard-preview">
-                    <div className="question">Q: {card.front}</div>
-                    <div className="answer">A: {card.back}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        );
+        <footer className="overlay-footer">
+          <span className="hint">Press Esc to close</span>
+        </footer>
+      </div>
+    );
+  }
 
-      default:
-        return (
-          <div className="analysis-content">
-            {props.summary && <div className="prop-item">{props.summary as string}</div>}
-            {props.extractedText && (
-              <div className="extracted-text">{(props.extractedText as string).slice(0, 200)}...</div>
-            )}
-          </div>
-        );
-    }
-  };
-
+  // Render with Tambo when analysis is ready
   return (
-    <div className="overlay-container">
-      {/* Draggable header */}
-      <header className="overlay-header">
-        <div className="header-title">
-          <span className="logo">✨</span>
-          <span className="title">Auri</span>
-        </div>
-        <button className="close-button" onClick={handleClose} title="Close (Esc)">
-          ×
-        </button>
-      </header>
-
-      {/* Main content */}
-      <main className="overlay-body">
-        {status === 'loading' && (
-          <div className="status-message">
-            <div className="spinner" />
-            <p>Waiting for screenshot...</p>
+    <TamboProvider
+      apiKey={TAMBO_API_KEY}
+      components={tamboComponents}
+      initialMessages={initialMessages}
+    >
+      <div className="overlay-container">
+        <header className="overlay-header">
+          <div className="header-title">
+            <span className="logo">✨</span>
+            <span className="title">Auri</span>
           </div>
-        )}
+          <button className="close-button" onClick={handleClose} title="Close (Esc)">
+            ×
+          </button>
+        </header>
 
-        {status === 'analyzing' && screenshot && (
-          <div className="status-message">
-            <div className="spinner" />
-            <p>Analyzing with Gemini...</p>
-            <span className="filename">{getFilename(screenshot.path)}</span>
-          </div>
-        )}
+        <main className="overlay-body">
+          <TamboChat
+            analysis={analysis}
+            onAction={handleAction}
+            onClose={handleClose}
+          />
+        </main>
 
-        {status === 'executing' && (
-          <div className="status-message">
-            <div className="spinner" />
-            <p>Processing...</p>
-          </div>
-        )}
-
-        {status === 'success' && (
-          <div className="status-message success">
-            <span className="icon">✓</span>
-            <p>{actionMessage || 'Success!'}</p>
-          </div>
-        )}
-
-        {status === 'ready' && analysis && (
-          <div className="analysis-result">
-            <div className="analysis-header">
-              <span className="type-icon">{TYPE_ICONS[analysis.classification.type]}</span>
-              <div className="type-info">
-                <h2>{TYPE_LABELS[analysis.classification.type]}</h2>
-                <span className="confidence">
-                  {Math.round(analysis.classification.confidence * 100)}% confidence
-                </span>
-              </div>
-            </div>
-
-            {renderAnalysisContent()}
-
-            {/* Action buttons */}
-            <div className="action-buttons">
-              {analysis.suggestedActions.map((action) => (
-                <button
-                  key={action.id}
-                  className={`btn btn-${action.type}`}
-                  onClick={() => handleAction(action)}
-                >
-                  {action.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {status === 'ready' && !analysis && screenshot && (
-          <div className="status-message">
-            <span className="icon">📷</span>
-            <p>No analysis data</p>
-            <button className="btn btn-secondary" onClick={handleClose}>
-              Close
-            </button>
-          </div>
-        )}
-
-        {status === 'error' && (
-          <div className="error-message">
-            <span className="icon">⚠️</span>
-            <p>{error || 'Something went wrong'}</p>
-            <div className="error-hint">
-              {error?.includes('API') ? 'Check GEMINI_API_KEY is set' : 'Try taking another screenshot'}
-            </div>
-            <button className="btn btn-secondary" onClick={handleClose}>
-              Close
-            </button>
-          </div>
-        )}
-      </main>
-
-      {/* Footer */}
-      <footer className="overlay-footer">
-        <span className="hint">Press Esc to close</span>
-      </footer>
-    </div>
+        <footer className="overlay-footer">
+          <span className="hint">Chat to refine • Esc to close</span>
+        </footer>
+      </div>
+    </TamboProvider>
   );
 }
