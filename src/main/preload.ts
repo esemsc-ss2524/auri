@@ -43,4 +43,9 @@ const auriAPI: AuriAPI = {
 // Expose the API to the renderer process
 contextBridge.exposeInMainWorld('auriAPI', auriAPI);
 
+// Expose Tambo API key from environment
+const tamboApiKey = process.env.TAMBO_API_KEY || '';
+contextBridge.exposeInMainWorld('__TAMBO_API_KEY__', tamboApiKey);
+
 console.log('Auri preload script loaded');
+console.log('Tambo API key:', tamboApiKey ? 'configured' : 'not set');
