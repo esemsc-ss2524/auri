@@ -1,50 +1,21 @@
 import { app, BrowserWindow, Menu, ipcMain } from 'electron';
 import path from 'path';
 import { createScreenshotWatcher, type ScreenshotWatcher } from './watcher';
-
-// Determine if we're in development mode
-const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
+import { WindowManager } from './windowManager';
 
 // Remove the application menu (File, Edit, View, etc.)
 Menu.setApplicationMenu(null);
 
-let mainWindow: BrowserWindow | null = null;
 let screenshotWatcher: ScreenshotWatcher | null = null;
+let windowManager: WindowManager | null = null;
 
-const createWindow = (): void => {
-  // Create the browser window
-  mainWindow = new BrowserWindow({
-    width: 800,
-    height: 600,
-    show: false,
-    webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true,
-      preload: path.join(__dirname, 'preload.js'),
-    },
-  });
-
-  // Load the renderer
-  if (isDev) {
-    mainWindow.loadURL('http://localhost:5173');
-    // DevTools can be opened with F12 or Ctrl+Shift+I
-  } else {
-    mainWindow.loadFile(path.join(__dirname, '../../renderer/index.html'));
-  }
-
-  // Register keyboard shortcut to toggle DevTools
-  mainWindow.webContents.on('before-input-event', (_event, input) => {
-    if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) {
-      mainWindow?.webContents.toggleDevTools();
-    }
-  });
-
-  mainWindow.once('ready-to-show', () => {
-    mainWindow?.show();
-  });
-
-  mainWindow.on('closed', () => {
-    mainWindow = null;
+// Initialize the window manager
+const initWindowManager = (): void => {
+  const preloadPath = path.join(__dirname, 'preload.js');
+  windowManager = new WindowManager(preloadPath, {
+    maxOverlays: 3,
+    defaultWidth: 360,
+    defaultHeight: 480,
   });
 };
 
@@ -54,18 +25,9 @@ const initWatcher = (): void => {
     onNewScreenshot: (filePath: string) => {
       console.log(`Screenshot callback triggered: ${filePath}`);
 
-      // Send to renderer if window exists
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('screenshot:new', {
-          path: filePath,
-          timestamp: Date.now(),
-        });
-
-        // Bring window to front when screenshot is detected
-        if (mainWindow.isMinimized()) {
-          mainWindow.restore();
-        }
-        mainWindow.focus();
+      // Spawn a new overlay window for this screenshot
+      if (windowManager) {
+        windowManager.createOverlay(filePath);
       }
     },
     debounceMs: 500,
@@ -74,17 +36,22 @@ const initWatcher = (): void => {
 
 // Set up IPC handlers
 const setupIPC = (): void => {
-  // Handle overlay close request
-  ipcMain.on('overlay:close', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.close();
+  // Handle overlay close request from renderer
+  ipcMain.on('overlay:close', (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (window && windowManager) {
+      windowManager.closeOverlay(window.id);
     }
   });
 
   // Handle overlay resize request
-  ipcMain.on('overlay:resize', (_event, { width, height }: { width: number; height: number }) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.setSize(width, height, true);
+  ipcMain.on('overlay:resize', (event, { width, height }: { width: number; height: number }) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (window && !window.isDestroyed()) {
+      // Clamp to reasonable bounds
+      const clampedWidth = Math.max(280, Math.min(width, 600));
+      const clampedHeight = Math.max(200, Math.min(height, 800));
+      window.setSize(clampedWidth, clampedHeight, true);
     }
   });
 
@@ -97,28 +64,27 @@ const setupIPC = (): void => {
 // This method will be called when Electron has finished initialization
 app.whenReady().then(() => {
   setupIPC();
-  createWindow();
+  initWindowManager();
   initWatcher();
 
-  // On macOS, re-create window when dock icon is clicked
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
-  });
+  console.log('Auri is running in the background, watching for screenshots...');
+  console.log('Take a screenshot to see the overlay appear!');
 });
 
-// Quit when all windows are closed (except on macOS)
+// Keep the app running even when all windows are closed
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
+  // Don't quit - we want to keep running in background to watch for screenshots
+  // On macOS this is the expected behavior
+  // On Linux/Windows, we keep running to watch for screenshots
 });
 
-// Clean up watcher when app is quitting
+// Clean up when app is quitting
 app.on('will-quit', async () => {
   if (screenshotWatcher) {
     await screenshotWatcher.close();
+  }
+  if (windowManager) {
+    windowManager.closeAll();
   }
 });
 
