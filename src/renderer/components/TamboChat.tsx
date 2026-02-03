@@ -4,6 +4,7 @@ import {
   useTamboThreadInput,
 } from '@tambo-ai/react';
 import type { AnalysisResult } from '../../shared/types';
+import { TamboRenderer } from './TamboRenderer';
 
 interface TamboChatProps {
   analysis: AnalysisResult;
@@ -19,20 +20,14 @@ export function TamboChat({ analysis, onAction, onClose }: TamboChatProps) {
   const { thread } = useTamboThread();
   const { value, setValue, submit, isPending } = useTamboThreadInput();
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const initializedRef = useRef(false);
-
-  // Initialize thread with Gemini's analysis as the first message
-  useEffect(() => {
-    if (!initializedRef.current && analysis.message) {
-      initializedRef.current = true;
-      // The initial message is already set via initialMessages prop in TamboProvider
-    }
-  }, [analysis]);
 
   // Scroll to bottom when messages change
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [thread.messages]);
+
+  // Check if thread has any messages from Tambo
+  const hasThreadMessages = thread.messages && thread.messages.length > 0;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,7 +47,18 @@ export function TamboChat({ analysis, onAction, onClose }: TamboChatProps) {
     <div className="tambo-chat">
       {/* Messages area */}
       <div className="chat-messages">
-        {thread.messages.map((message) => (
+        {/* Show initial analysis when thread is empty (Tambo not yet initialized) */}
+        {!hasThreadMessages && (
+          <div className="chat-message assistant">
+            <p className="message-text">{analysis.message}</p>
+            <div className="rendered-component">
+              <TamboRenderer analysis={analysis} onAction={onAction} />
+            </div>
+          </div>
+        )}
+
+        {/* Show thread messages once Tambo is initialized */}
+        {hasThreadMessages && thread.messages.map((message) => (
           <div
             key={message.id}
             className={`chat-message ${message.role === 'user' ? 'user' : 'assistant'}`}
