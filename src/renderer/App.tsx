@@ -1,20 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import type { ScreenshotData, OverlayStatus } from '../shared/types';
 
 export function App() {
   const [screenshot, setScreenshot] = useState<ScreenshotData | null>(null);
-  const [status, setStatus] = useState<OverlayStatus>('ready');
-  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<OverlayStatus>('loading');
 
   useEffect(() => {
     // Check if we have the Auri API (running in Electron)
     if (typeof window.auriAPI !== 'undefined') {
-      console.log('Auri API available, listening for screenshots...');
+      console.log('Auri overlay ready, waiting for screenshot data...');
 
       const unsubscribe = window.auriAPI.onScreenshot((data) => {
         console.log('Screenshot received:', data);
         setScreenshot(data);
-        setStatus('ready');
+        setStatus('analyzing');
+
+        // TODO: Phase 4 - Send to LLM for analysis
+        // For now, simulate a brief analysis delay then show ready state
+        setTimeout(() => {
+          setStatus('ready');
+        }, 1000);
       });
 
       return () => {
@@ -22,6 +27,7 @@ export function App() {
       };
     } else {
       console.log('Auri API not available (running in browser)');
+      setStatus('ready');
     }
   }, []);
 
@@ -31,75 +37,105 @@ export function App() {
     }
   };
 
+  // Get just the filename from the path
+  const getFilename = (filepath: string) => {
+    return filepath.split('/').pop() || filepath;
+  };
+
   return (
-    <div className="app-container">
-      <header className="app-header">
+    <div className="overlay-container">
+      {/* Draggable header */}
+      <header className="overlay-header">
         <div className="header-title">
           <span className="logo">✨</span>
-          <h1>Auri</h1>
+          <span className="title">Auri</span>
         </div>
-        <button className="close-button" onClick={handleClose} title="Close">
+        <button className="close-button" onClick={handleClose} title="Close (Esc)">
           ×
         </button>
       </header>
 
-      <main className="app-body">
+      {/* Main content */}
+      <main className="overlay-body">
         {status === 'loading' && (
           <div className="status-message">
-            <div className="spinner"></div>
-            <p>Initializing Auri...</p>
+            <div className="spinner" />
+            <p>Waiting for screenshot...</p>
+          </div>
+        )}
+
+        {status === 'analyzing' && screenshot && (
+          <div className="status-message">
+            <div className="spinner" />
+            <p>Analyzing screenshot...</p>
+            <span className="filename">{getFilename(screenshot.path)}</span>
           </div>
         )}
 
         {status === 'ready' && screenshot && (
-          <div className="screenshot-info">
-            <h2>Screenshot Detected</h2>
-            <p className="path">{screenshot.path}</p>
-            <p className="timestamp">
-              {new Date(screenshot.timestamp).toLocaleString()}
-            </p>
-          </div>
-        )}
+          <div className="screenshot-content">
+            <div className="screenshot-header">
+              <span className="icon">📸</span>
+              <h2>Screenshot Captured</h2>
+            </div>
 
-        {status === 'ready' && !screenshot && (
-          <div className="welcome-message">
-            <h2>Welcome to Auri</h2>
-            <p>
-              Take a screenshot to get started. Auri will analyze the content
-              and suggest actions.
-            </p>
-            <div className="feature-list">
-              <div className="feature">
-                <span className="feature-icon">📅</span>
-                <span>Events → Calendar</span>
+            <div className="screenshot-details">
+              <div className="detail-row">
+                <span className="label">File:</span>
+                <span className="value filename">{getFilename(screenshot.path)}</span>
               </div>
-              <div className="feature">
-                <span className="feature-icon">✅</span>
-                <span>Checklists → Tasks</span>
+              <div className="detail-row">
+                <span className="label">Time:</span>
+                <span className="value">{new Date(screenshot.timestamp).toLocaleTimeString()}</span>
               </div>
-              <div className="feature">
-                <span className="feature-icon">🧾</span>
-                <span>Receipts → Expenses</span>
-              </div>
-              <div className="feature">
-                <span className="feature-icon">📚</span>
-                <span>Notes → Flashcards</span>
-              </div>
+            </div>
+
+            <div className="screenshot-path">
+              <code>{screenshot.path}</code>
+            </div>
+
+            {/* Placeholder for Phase 4+ - LLM Analysis Results */}
+            <div className="analysis-placeholder">
+              <p>🔮 Analysis coming in Phase 4...</p>
+              <p className="hint">LLM will classify this as: Event, Checklist, Receipt, or Note</p>
+            </div>
+
+            {/* Action buttons */}
+            <div className="action-buttons">
+              <button className="btn btn-secondary" onClick={handleClose}>
+                Dismiss
+              </button>
+              <button className="btn btn-primary" disabled>
+                Process (Phase 4)
+              </button>
             </div>
           </div>
         )}
 
-        {status === 'error' && error && (
+        {status === 'ready' && !screenshot && (
+          <div className="status-message">
+            <span className="icon">📷</span>
+            <p>No screenshot data received</p>
+            <button className="btn btn-secondary" onClick={handleClose}>
+              Close
+            </button>
+          </div>
+        )}
+
+        {status === 'error' && (
           <div className="error-message">
-            <span className="error-icon">⚠️</span>
-            <p>{error}</p>
-            <button onClick={() => setStatus('ready')}>Retry</button>
+            <span className="icon">⚠️</span>
+            <p>Something went wrong</p>
+            <button className="btn btn-secondary" onClick={handleClose}>
+              Close
+            </button>
           </div>
         )}
       </main>
 
-      <footer className="app-footer">
-        <span className="version">Auri v0.1.0</span>
+      {/* Footer */}
+      <footer className="overlay-footer">
+        <span className="hint">Press Esc to close</span>
       </footer>
     </div>
   );
