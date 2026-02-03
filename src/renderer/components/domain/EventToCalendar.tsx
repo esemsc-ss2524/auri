@@ -1,0 +1,105 @@
+import { useState } from 'react';
+import { EditableField, ActionBar } from '../shared';
+import type { Action } from '../../../shared/types';
+
+export interface EventToCalendarProps {
+  title: string;
+  date?: string;
+  time?: string;
+  location?: string;
+  description?: string;
+  organizer?: string;
+  url?: string;
+  onAction: (actionId: string, payload?: unknown) => void;
+}
+
+/**
+ * Event display component with calendar integration
+ */
+export function EventToCalendar({
+  title: initialTitle,
+  date: initialDate,
+  time: initialTime,
+  location: initialLocation,
+  description: initialDescription,
+  onAction,
+}: EventToCalendarProps) {
+  // Editable state
+  const [title, setTitle] = useState(initialTitle);
+  const [date, setDate] = useState(initialDate || '');
+  const [time, setTime] = useState(initialTime || '');
+  const [location, setLocation] = useState(initialLocation || '');
+  const [description, setDescription] = useState(initialDescription || '');
+
+  const actions: Action[] = [
+    { id: 'calendar:create', label: 'Add to Calendar', type: 'primary' },
+    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+  ];
+
+  const handleAction = (actionId: string) => {
+    if (actionId === 'calendar:create') {
+      onAction(actionId, { title, date, time, location, description });
+    } else {
+      onAction(actionId);
+    }
+  };
+
+  return (
+    <div className="domain-component event-to-calendar">
+      <header className="component-header">
+        <span className="type-icon">📅</span>
+        <div className="type-info">
+          <h2>Event Detected</h2>
+          <span className="hint">Click any field to edit</span>
+        </div>
+      </header>
+
+      <div className="component-body">
+        <EditableField
+          value={title}
+          onChange={setTitle}
+          placeholder="Event title"
+          className="field-title"
+        />
+
+        <div className="field-grid">
+          <EditableField
+            value={date}
+            onChange={setDate}
+            label="Date"
+            placeholder="Add date"
+          />
+          <EditableField
+            value={time}
+            onChange={setTime}
+            label="Time"
+            placeholder="Add time"
+          />
+        </div>
+
+        {(location || !date) && (
+          <EditableField
+            value={location}
+            onChange={setLocation}
+            label="Location"
+            placeholder="Add location"
+            className="field-location"
+          />
+        )}
+
+        {(description || !location) && (
+          <EditableField
+            value={description}
+            onChange={setDescription}
+            label="Details"
+            placeholder="Add details"
+            multiline
+            className="field-description"
+          />
+        )}
+      </div>
+
+      <ActionBar actions={actions} onAction={handleAction} />
+    </div>
+  );
+}

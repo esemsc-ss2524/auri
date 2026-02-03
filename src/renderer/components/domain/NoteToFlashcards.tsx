@@ -1,0 +1,165 @@
+import { useState } from 'react';
+import { EditableField, ActionBar } from '../shared';
+import type { Action } from '../../../shared/types';
+
+interface Flashcard {
+  front: string;
+  back: string;
+  tags?: string[];
+}
+
+export interface NoteToFlashcardsProps {
+  topic?: string;
+  cards: Flashcard[];
+  source?: string;
+  onAction: (actionId: string, payload?: unknown) => void;
+}
+
+/**
+ * Flashcards component for study notes
+ */
+export function NoteToFlashcards({
+  topic: initialTopic,
+  cards: initialCards,
+  source,
+  onAction,
+}: NoteToFlashcardsProps) {
+  const [topic, setTopic] = useState(initialTopic || 'Study Notes');
+  const [cards, setCards] = useState<Flashcard[]>(initialCards || []);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [showAnswer, setShowAnswer] = useState(false);
+
+  const actions: Action[] = [
+    { id: 'flashcards:export', label: 'Export Flashcards', type: 'primary' },
+    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+  ];
+
+  const currentCard = cards[currentIndex];
+
+  const handlePrevCard = () => {
+    setCurrentIndex(prev => Math.max(0, prev - 1));
+    setShowAnswer(false);
+  };
+
+  const handleNextCard = () => {
+    setCurrentIndex(prev => Math.min(cards.length - 1, prev + 1));
+    setShowAnswer(false);
+  };
+
+  const handleUpdateCard = (field: 'front' | 'back', value: string) => {
+    setCards(prev => prev.map((card, i) =>
+      i === currentIndex ? { ...card, [field]: value } : card
+    ));
+  };
+
+  const handleDeleteCard = () => {
+    if (cards.length > 1) {
+      setCards(prev => prev.filter((_, i) => i !== currentIndex));
+      setCurrentIndex(prev => Math.min(prev, cards.length - 2));
+    }
+  };
+
+  const handleAddCard = () => {
+    setCards(prev => [...prev, { front: 'New question?', back: 'Answer here' }]);
+    setCurrentIndex(cards.length);
+    setShowAnswer(false);
+  };
+
+  const handleAction = (actionId: string) => {
+    if (actionId === 'flashcards:export') {
+      onAction(actionId, { topic, cards, source });
+    } else {
+      onAction(actionId);
+    }
+  };
+
+  return (
+    <div className="domain-component note-to-flashcards">
+      <header className="component-header">
+        <span className="type-icon">📚</span>
+        <div className="type-info">
+          <h2>Study Notes Detected</h2>
+          <span className="hint">{cards.length} flashcards generated</span>
+        </div>
+      </header>
+
+      <div className="component-body">
+        <EditableField
+          value={topic}
+          onChange={setTopic}
+          placeholder="Topic"
+          className="field-title"
+        />
+
+        {currentCard && (
+          <div className="flashcard-viewer">
+            <div
+              className={`flashcard ${showAnswer ? 'flipped' : ''}`}
+              onClick={() => setShowAnswer(!showAnswer)}
+            >
+              <div className="flashcard-inner">
+                <div className="flashcard-front">
+                  <span className="card-label">Question</span>
+                  <textarea
+                    value={currentCard.front}
+                    onChange={(e) => handleUpdateCard('front', e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                    className="card-content"
+                  />
+                </div>
+                <div className="flashcard-back">
+                  <span className="card-label">Answer</span>
+                  <textarea
+                    value={currentCard.back}
+                    onChange={(e) => handleUpdateCard('back', e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                    className="card-content"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flashcard-controls">
+              <button
+                className="nav-btn"
+                onClick={handlePrevCard}
+                disabled={currentIndex === 0}
+              >
+                ←
+              </button>
+              <span className="card-counter">
+                {currentIndex + 1} / {cards.length}
+              </span>
+              <button
+                className="nav-btn"
+                onClick={handleNextCard}
+                disabled={currentIndex === cards.length - 1}
+              >
+                →
+              </button>
+            </div>
+
+            <div className="card-actions">
+              <button className="btn-small" onClick={handleAddCard}>
+                + Add Card
+              </button>
+              <button
+                className="btn-small btn-danger"
+                onClick={handleDeleteCard}
+                disabled={cards.length <= 1}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!showAnswer && currentCard && (
+          <p className="tap-hint">Click card to reveal answer</p>
+        )}
+      </div>
+
+      <ActionBar actions={actions} onAction={handleAction} />
+    </div>
+  );
+}

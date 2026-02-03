@@ -1,0 +1,154 @@
+import { useState } from 'react';
+import { EditableField, ActionBar } from '../shared';
+import type { Action } from '../../../shared/types';
+
+interface TaskItem {
+  text: string;
+  completed: boolean;
+  priority?: 'low' | 'medium' | 'high';
+}
+
+export interface ChecklistToTasksProps {
+  title?: string;
+  items: TaskItem[];
+  dueDate?: string;
+  onAction: (actionId: string, payload?: unknown) => void;
+}
+
+/**
+ * Checklist component with task management
+ */
+export function ChecklistToTasks({
+  title: initialTitle,
+  items: initialItems,
+  dueDate: initialDueDate,
+  onAction,
+}: ChecklistToTasksProps) {
+  const [title, setTitle] = useState(initialTitle || 'Checklist');
+  const [items, setItems] = useState<TaskItem[]>(initialItems || []);
+  const [dueDate, setDueDate] = useState(initialDueDate || '');
+  const [newItemText, setNewItemText] = useState('');
+
+  const actions: Action[] = [
+    { id: 'tasks:create', label: 'Create Tasks', type: 'primary' },
+    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+  ];
+
+  const handleToggleItem = (index: number) => {
+    setItems(prev => prev.map((item, i) =>
+      i === index ? { ...item, completed: !item.completed } : item
+    ));
+  };
+
+  const handleUpdateItem = (index: number, text: string) => {
+    setItems(prev => prev.map((item, i) =>
+      i === index ? { ...item, text } : item
+    ));
+  };
+
+  const handleDeleteItem = (index: number) => {
+    setItems(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleAddItem = () => {
+    if (newItemText.trim()) {
+      setItems(prev => [...prev, { text: newItemText.trim(), completed: false }]);
+      setNewItemText('');
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleAddItem();
+    }
+  };
+
+  const handleAction = (actionId: string) => {
+    if (actionId === 'tasks:create') {
+      onAction(actionId, { title, items, dueDate });
+    } else {
+      onAction(actionId);
+    }
+  };
+
+  const completedCount = items.filter(i => i.completed).length;
+
+  return (
+    <div className="domain-component checklist-to-tasks">
+      <header className="component-header">
+        <span className="type-icon">✅</span>
+        <div className="type-info">
+          <h2>Checklist Detected</h2>
+          <span className="hint">{completedCount}/{items.length} completed</span>
+        </div>
+      </header>
+
+      <div className="component-body">
+        <EditableField
+          value={title}
+          onChange={setTitle}
+          placeholder="List title"
+          className="field-title"
+        />
+
+        {dueDate && (
+          <EditableField
+            value={dueDate}
+            onChange={setDueDate}
+            label="Due"
+            placeholder="Add due date"
+            className="field-due-date"
+          />
+        )}
+
+        <ul className="task-list">
+          {items.map((item, index) => (
+            <li key={index} className={`task-item ${item.completed ? 'completed' : ''}`}>
+              <button
+                className="task-checkbox"
+                onClick={() => handleToggleItem(index)}
+                aria-label={item.completed ? 'Mark incomplete' : 'Mark complete'}
+              >
+                {item.completed ? '✓' : '○'}
+              </button>
+              <input
+                type="text"
+                value={item.text}
+                onChange={(e) => handleUpdateItem(index, e.target.value)}
+                className="task-text"
+              />
+              <button
+                className="task-delete"
+                onClick={() => handleDeleteItem(index)}
+                aria-label="Delete task"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        <div className="add-item">
+          <input
+            type="text"
+            value={newItemText}
+            onChange={(e) => setNewItemText(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Add new item..."
+            className="add-item-input"
+          />
+          <button
+            className="add-item-btn"
+            onClick={handleAddItem}
+            disabled={!newItemText.trim()}
+          >
+            +
+          </button>
+        </div>
+      </div>
+
+      <ActionBar actions={actions} onAction={handleAction} />
+    </div>
+  );
+}

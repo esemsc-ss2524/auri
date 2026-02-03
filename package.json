@@ -18,6 +18,8 @@
   },
   "dependencies": {
     "@google/generative-ai": "^0.21.0",
+    "@tambo-ai/react": "^0.73.1",
+    "@tambo-ai/typescript-sdk": "^0.88.0",
     "chokidar": "^4.0.3",
     "electron-store": "^10.0.0",
     "react": "^18.3.1",

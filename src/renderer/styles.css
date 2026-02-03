@@ -704,3 +704,559 @@ button:focus-visible {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(0, 0, 0, 0.15);
 }
+
+/* ================================================
+   DOMAIN COMPONENT STYLES
+   ================================================ */
+
+/* Base Domain Component */
+.domain-component {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.domain-component .component-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.domain-component .component-header .type-icon {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.domain-component .component-header .type-info h2 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+  margin-bottom: 2px;
+}
+
+.domain-component .component-header .hint {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.domain-component .component-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* Editable Field */
+.editable-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  padding: 6px 8px;
+  margin: -6px -8px;
+  border-radius: var(--radius-sm);
+  transition: background 0.15s ease;
+  position: relative;
+}
+
+.editable-field:hover {
+  background: var(--color-bg-secondary);
+}
+
+.editable-field .editable-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.editable-field .editable-value {
+  font-size: 13px;
+  color: var(--color-text);
+}
+
+.editable-field .editable-value.placeholder {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.editable-field .edit-icon {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: var(--color-text-muted);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.editable-field:hover .edit-icon {
+  opacity: 1;
+}
+
+.editable-field.editing {
+  background: white;
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+.editable-field .editable-input {
+  font-size: 13px;
+  font-family: inherit;
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  outline: none;
+  width: 100%;
+  padding: 0;
+}
+
+.editable-field textarea.editable-input {
+  min-height: 60px;
+  resize: vertical;
+}
+
+.editable-field.field-title .editable-value,
+.editable-field.field-title .editable-input {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Field Grid */
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Action Bar */
+.action-bar {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.action-bar .btn {
+  flex: 1;
+}
+
+.action-bar .btn-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+/* Task List (ChecklistToTasks) */
+.task-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-sm);
+}
+
+.task-item .task-checkbox {
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: none;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.task-item .task-checkbox:hover {
+  color: var(--color-primary);
+}
+
+.task-item.completed .task-checkbox {
+  color: var(--color-success);
+}
+
+.task-item .task-text {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--color-text);
+  outline: none;
+}
+
+.task-item.completed .task-text {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.task-item .task-delete {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: none;
+  font-size: 16px;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.task-item:hover .task-delete {
+  opacity: 1;
+}
+
+.task-item .task-delete:hover {
+  color: var(--color-error);
+}
+
+/* Add Item */
+.add-item {
+  display: flex;
+  gap: 6px;
+}
+
+.add-item-input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-family: inherit;
+  background: transparent;
+  color: var(--color-text);
+  outline: none;
+}
+
+.add-item-input:focus {
+  border-color: var(--color-primary);
+  border-style: solid;
+}
+
+.add-item-btn {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  font-size: 18px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.add-item-btn:hover:not(:disabled) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: white;
+}
+
+.add-item-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Receipt Total Display */
+.total-display {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 8px 0;
+}
+
+.total-display .total-currency {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.total-display .total-amount {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--color-primary);
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  width: 150px;
+  outline: none;
+}
+
+.total-display .total-amount:focus {
+  color: var(--color-text);
+}
+
+/* Category Select */
+.category-select {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.category-select label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.category-select select {
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-family: inherit;
+  background: white;
+  color: var(--color-text);
+  cursor: pointer;
+  outline: none;
+}
+
+.category-select select:focus {
+  border-color: var(--color-primary);
+}
+
+/* Receipt Items Section */
+.receipt-items-section {
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+}
+
+.receipt-items-section h4 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-muted);
+  margin-bottom: 8px;
+}
+
+.receipt-items-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.receipt-line-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.receipt-line-item .item-name {
+  color: var(--color-text);
+}
+
+.receipt-line-item .item-price {
+  color: var(--color-text-secondary);
+  font-family: ui-monospace, monospace;
+}
+
+/* Flashcard Viewer */
+.flashcard-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.flashcard {
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  min-height: 120px;
+  cursor: pointer;
+  transition: box-shadow 0.2s ease;
+}
+
+.flashcard:hover {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.flashcard .card-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-muted);
+  margin-bottom: 8px;
+  display: block;
+}
+
+.flashcard .card-content {
+  width: 100%;
+  min-height: 60px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--color-text);
+  resize: none;
+  outline: none;
+  line-height: 1.5;
+}
+
+.flashcard.flipped .flashcard-front {
+  display: none;
+}
+
+.flashcard:not(.flipped) .flashcard-back {
+  display: none;
+}
+
+.flashcard-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.flashcard-controls .nav-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: white;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.flashcard-controls .nav-btn:hover:not(:disabled) {
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+}
+
+.flashcard-controls .nav-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.flashcard-controls .card-counter {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.card-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-small {
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: white;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.btn-small:hover {
+  background: var(--color-bg-secondary);
+}
+
+.btn-small.btn-danger:hover {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.tap-hint {
+  text-align: center;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+/* Generic Content */
+.generic-content .summary-section,
+.generic-content .extracted-section {
+  margin-bottom: 12px;
+}
+
+.generic-content h4 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-muted);
+  margin-bottom: 6px;
+}
+
+.generic-content .summary-text {
+  font-size: 13px;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.generic-content .extracted-text-box {
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-family: ui-monospace, monospace;
+  line-height: 1.4;
+  max-height: 80px;
+  overflow-y: auto;
+}
+
+.action-options h4 {
+  margin-bottom: 8px;
+}
+
+.option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.option-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.option-item:hover {
+  background: rgba(99, 102, 241, 0.1);
+}
+
+.option-item input[type="radio"] {
+  accent-color: var(--color-primary);
+}
+
+.option-item .option-label {
+  font-size: 13px;
+  color: var(--color-text);
+}

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { ScreenshotData, OverlayStatus, AnalysisResult, Action } from '../shared/types';
+import { TamboRenderer } from './components/TamboRenderer';
 
 // Icons for different classification types
 const TYPE_ICONS: Record<string, string> = {
@@ -73,10 +74,10 @@ export function App() {
     }
   };
 
-  const handleAction = async (action: Action) => {
-    if (!window.auriAPI || !analysis) return;
+  const handleAction = async (actionId: string, payload?: unknown) => {
+    if (!window.auriAPI) return;
 
-    if (action.id === 'dismiss') {
+    if (actionId === 'dismiss') {
       handleClose();
       return;
     }
@@ -85,7 +86,9 @@ export function App() {
     setActionMessage(null);
 
     try {
-      const result = await window.auriAPI.executeAction(action.id, analysis.props);
+      // Use payload if provided, otherwise use analysis props
+      const actionPayload = payload || analysis?.props;
+      const result = await window.auriAPI.executeAction(actionId, actionPayload);
 
       if (result.success) {
         setStatus('success');
@@ -110,121 +113,6 @@ export function App() {
   // Get just the filename from the path
   const getFilename = (filepath: string) => {
     return filepath.split('/').pop() || filepath;
-  };
-
-  // Render props based on classification type
-  const renderAnalysisContent = () => {
-    if (!analysis) return null;
-
-    const { classification, props } = analysis;
-    const type = classification.type;
-
-    switch (type) {
-      case 'event':
-        return (
-          <div className="analysis-content">
-            {props.title && <div className="prop-item prop-title">{props.title as string}</div>}
-            {props.date && (
-              <div className="prop-item">
-                <span className="prop-label">Date:</span>
-                <span className="prop-value">{props.date as string}</span>
-              </div>
-            )}
-            {props.time && (
-              <div className="prop-item">
-                <span className="prop-label">Time:</span>
-                <span className="prop-value">{props.time as string}</span>
-              </div>
-            )}
-            {props.location && (
-              <div className="prop-item">
-                <span className="prop-label">Location:</span>
-                <span className="prop-value">{props.location as string}</span>
-              </div>
-            )}
-            {props.description && (
-              <div className="prop-item prop-description">{props.description as string}</div>
-            )}
-          </div>
-        );
-
-      case 'checklist':
-        return (
-          <div className="analysis-content">
-            {props.title && <div className="prop-item prop-title">{props.title as string}</div>}
-            {Array.isArray(props.items) && (
-              <ul className="checklist-items">
-                {(props.items as Array<{ text: string; completed: boolean }>).map((item, i) => (
-                  <li key={i} className={item.completed ? 'completed' : ''}>
-                    <span className="check">{item.completed ? '✓' : '○'}</span>
-                    <span className="text">{item.text}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        );
-
-      case 'receipt':
-        return (
-          <div className="analysis-content">
-            {props.merchant && <div className="prop-item prop-title">{props.merchant as string}</div>}
-            {props.total !== undefined && (
-              <div className="prop-item prop-total">
-                <span className="currency">{(props.currency as string) || '$'}</span>
-                <span className="amount">{(props.total as number).toFixed(2)}</span>
-              </div>
-            )}
-            {props.date && (
-              <div className="prop-item">
-                <span className="prop-label">Date:</span>
-                <span className="prop-value">{props.date as string}</span>
-              </div>
-            )}
-            {Array.isArray(props.items) && props.items.length > 0 && (
-              <div className="receipt-items">
-                {(props.items as Array<{ name: string; price: number }>).slice(0, 3).map((item, i) => (
-                  <div key={i} className="receipt-item">
-                    <span className="name">{item.name}</span>
-                    <span className="price">${item.price.toFixed(2)}</span>
-                  </div>
-                ))}
-                {props.items.length > 3 && (
-                  <div className="more-items">+{props.items.length - 3} more items</div>
-                )}
-              </div>
-            )}
-          </div>
-        );
-
-      case 'note':
-        return (
-          <div className="analysis-content">
-            {props.topic && <div className="prop-item prop-title">{props.topic as string}</div>}
-            {Array.isArray(props.cards) && (
-              <div className="flashcards-preview">
-                <div className="flashcard-count">{props.cards.length} flashcards generated</div>
-                {(props.cards as Array<{ front: string; back: string }>).slice(0, 2).map((card, i) => (
-                  <div key={i} className="flashcard-preview">
-                    <div className="question">Q: {card.front}</div>
-                    <div className="answer">A: {card.back}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-
-      default:
-        return (
-          <div className="analysis-content">
-            {props.summary && <div className="prop-item">{props.summary as string}</div>}
-            {props.extractedText && (
-              <div className="extracted-text">{(props.extractedText as string).slice(0, 200)}...</div>
-            )}
-          </div>
-        );
-    }
   };
 
   return (
@@ -272,32 +160,10 @@ export function App() {
         )}
 
         {status === 'ready' && analysis && (
-          <div className="analysis-result">
-            <div className="analysis-header">
-              <span className="type-icon">{TYPE_ICONS[analysis.classification.type]}</span>
-              <div className="type-info">
-                <h2>{TYPE_LABELS[analysis.classification.type]}</h2>
-                <span className="confidence">
-                  {Math.round(analysis.classification.confidence * 100)}% confidence
-                </span>
-              </div>
-            </div>
-
-            {renderAnalysisContent()}
-
-            {/* Action buttons */}
-            <div className="action-buttons">
-              {analysis.suggestedActions.map((action) => (
-                <button
-                  key={action.id}
-                  className={`btn btn-${action.type}`}
-                  onClick={() => handleAction(action)}
-                >
-                  {action.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <TamboRenderer
+            analysis={analysis}
+            onAction={handleAction}
+          />
         )}
 
         {status === 'ready' && !analysis && screenshot && (

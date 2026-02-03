@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { ActionBar } from '../shared';
+import type { Action } from '../../../shared/types';
+
+export interface GenericContentProps {
+  extractedText?: string;
+  summary?: string;
+  suggestedActions?: string[];
+  onAction: (actionId: string, payload?: unknown) => void;
+}
+
+/**
+ * Fallback component for unclassified content
+ */
+export function GenericContent({
+  extractedText,
+  summary,
+  onAction,
+}: GenericContentProps) {
+  const [selectedAction, setSelectedAction] = useState<string>('copy');
+
+  const actionOptions = [
+    { id: 'copy', label: 'Copy text to clipboard' },
+    { id: 'search', label: 'Search web for this' },
+    { id: 'note', label: 'Save as note' },
+  ];
+
+  const actions: Action[] = [
+    { id: 'generic:execute', label: 'Continue', type: 'primary' },
+    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+  ];
+
+  const handleAction = (actionId: string) => {
+    if (actionId === 'generic:execute') {
+      onAction(selectedAction, { text: extractedText, summary });
+    } else {
+      onAction(actionId);
+    }
+  };
+
+  const displayText = extractedText || summary || 'No text extracted';
+  const truncatedText = displayText.length > 300
+    ? displayText.slice(0, 300) + '...'
+    : displayText;
+
+  return (
+    <div className="domain-component generic-content">
+      <header className="component-header">
+        <span className="type-icon">📄</span>
+        <div className="type-info">
+          <h2>Content Analyzed</h2>
+          <span className="hint">Choose what to do with this</span>
+        </div>
+      </header>
+
+      <div className="component-body">
+        {summary && (
+          <div className="summary-section">
+            <h4>Summary</h4>
+            <p className="summary-text">{summary}</p>
+          </div>
+        )}
+
+        <div className="extracted-section">
+          <h4>Extracted Text</h4>
+          <div className="extracted-text-box">
+            {truncatedText}
+          </div>
+        </div>
+
+        <div className="action-options">
+          <h4>What would you like to do?</h4>
+          <div className="option-list">
+            {actionOptions.map((option) => (
+              <label key={option.id} className="option-item">
+                <input
+                  type="radio"
+                  name="action"
+                  value={option.id}
+                  checked={selectedAction === option.id}
+                  onChange={() => setSelectedAction(option.id)}
+                />
+                <span className="option-label">{option.label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <ActionBar actions={actions} onAction={handleAction} />
+    </div>
+  );
+}
