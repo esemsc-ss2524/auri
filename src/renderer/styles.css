@@ -1459,3 +1459,18 @@ button:focus-visible {
 .quick-action-btn.secondary:hover {
   background: var(--color-bg-secondary);
 }
+
+
+/* Analysis Message */
+.analysis-message {
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.analysis-message p {
+  font-size: 13px;
+  color: var(--color-text);
+  line-height: 1.5;
+}

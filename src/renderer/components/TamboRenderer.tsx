@@ -1,4 +1,4 @@
-import { registry, getComponentForType } from '../tambo/registry';
+import { tamboComponents, getComponentForType } from '../tambo/registry';
 import type { AnalysisResult } from '../../shared/types';
 
 interface TamboRendererProps {
@@ -15,12 +15,12 @@ export function TamboRenderer({ analysis, onAction }: TamboRendererProps) {
   const componentName = analysis.component || getComponentForType(analysis.classification.type);
 
   // Look up component in registry
-  const registration = registry.get(componentName);
+  const registration = tamboComponents.find(c => c.name === componentName);
 
   if (!registration) {
     console.error(`Component ${componentName} not found in registry`);
     // Fallback to GenericContent
-    const fallback = registry.get('GenericContent');
+    const fallback = tamboComponents.find(c => c.name === 'GenericContent');
     if (fallback) {
       const Component = fallback.component;
       return (
@@ -35,10 +35,10 @@ export function TamboRenderer({ analysis, onAction }: TamboRendererProps) {
   }
 
   // Validate props against schema
-  const validation = registry.validateProps(componentName, analysis.props);
+  const validation = registration.propsSchema.safeParse(analysis.props);
 
   if (!validation.success) {
-    console.warn(`Props validation failed for ${componentName}:`, validation.errors);
+    console.warn(`Props validation failed for ${componentName}:`, validation.error.issues);
     // Still render with original props, let component handle defaults
   }
 

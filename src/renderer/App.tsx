@@ -4,9 +4,14 @@ import type { InitialTamboThreadMessage } from '@tambo-ai/react';
 import type { ScreenshotData, OverlayStatus, AnalysisResult } from '../shared/types';
 import { tamboComponents, getComponentForType } from './tambo/registry';
 import { TamboChat } from './components/TamboChat';
+import { TamboRenderer } from './components/TamboRenderer';
 
 // Tambo API key from environment (injected via preload or vite env)
 const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_TAMBO_API_KEY || '';
+
+// Check if Tambo is configured
+const TAMBO_ENABLED = Boolean(TAMBO_API_KEY);
+console.log('Tambo enabled:', TAMBO_ENABLED);
 
 export function App() {
   const [screenshot, setScreenshot] = useState<ScreenshotData | null>(null);
@@ -16,6 +21,8 @@ export function App() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    console.log('App mounted, checking for auriAPI...');
+
     // Check if we have the Auri API (running in Electron)
     if (typeof window.auriAPI !== 'undefined') {
       console.log('Auri overlay ready, waiting for screenshot data...');
@@ -118,20 +125,24 @@ export function App() {
     return filepath.split('/').pop() || filepath;
   };
 
-  // Render loading/error states outside TamboProvider
+  // Common header component
+  const Header = () => (
+    <header className="overlay-header">
+      <div className="header-title">
+        <span className="logo">✨</span>
+        <span className="title">Auri</span>
+      </div>
+      <button className="close-button" onClick={handleClose} title="Close (Esc)">
+        ×
+      </button>
+    </header>
+  );
+
+  // Render loading/error states
   if (status !== 'ready' || !analysis) {
     return (
       <div className="overlay-container">
-        <header className="overlay-header">
-          <div className="header-title">
-            <span className="logo">✨</span>
-            <span className="title">Auri</span>
-          </div>
-          <button className="close-button" onClick={handleClose} title="Close (Esc)">
-            ×
-          </button>
-        </header>
-
+        <Header />
         <main className="overlay-body">
           {status === 'loading' && (
             <div className="status-message">
@@ -185,7 +196,6 @@ export function App() {
             </div>
           )}
         </main>
-
         <footer className="overlay-footer">
           <span className="hint">Press Esc to close</span>
         </footer>
@@ -193,36 +203,50 @@ export function App() {
     );
   }
 
-  // Render with Tambo when analysis is ready
+  // Render with Tambo chat when API key is available
+  if (TAMBO_ENABLED) {
+    return (
+      <TamboProvider
+        apiKey={TAMBO_API_KEY}
+        components={tamboComponents}
+        initialMessages={initialMessages}
+      >
+        <div className="overlay-container">
+          <Header />
+          <main className="overlay-body">
+            <TamboChat
+              analysis={analysis}
+              onAction={handleAction}
+              onClose={handleClose}
+            />
+          </main>
+          <footer className="overlay-footer">
+            <span className="hint">Chat to refine • Esc to close</span>
+          </footer>
+        </div>
+      </TamboProvider>
+    );
+  }
+
+  // Fallback: render without Tambo chat (just component display)
   return (
-    <TamboProvider
-      apiKey={TAMBO_API_KEY}
-      components={tamboComponents}
-      initialMessages={initialMessages}
-    >
-      <div className="overlay-container">
-        <header className="overlay-header">
-          <div className="header-title">
-            <span className="logo">✨</span>
-            <span className="title">Auri</span>
-          </div>
-          <button className="close-button" onClick={handleClose} title="Close (Esc)">
-            ×
-          </button>
-        </header>
+    <div className="overlay-container">
+      <Header />
+      <main className="overlay-body">
+        {/* Show the analysis message */}
+        <div className="analysis-message">
+          <p>{analysis.message}</p>
+        </div>
 
-        <main className="overlay-body">
-          <TamboChat
-            analysis={analysis}
-            onAction={handleAction}
-            onClose={handleClose}
-          />
-        </main>
-
-        <footer className="overlay-footer">
-          <span className="hint">Chat to refine • Esc to close</span>
-        </footer>
-      </div>
-    </TamboProvider>
+        {/* Render the component */}
+        <TamboRenderer
+          analysis={analysis}
+          onAction={handleAction}
+        />
+      </main>
+      <footer className="overlay-footer">
+        <span className="hint">Press Esc to close</span>
+      </footer>
+    </div>
   );
 }
