@@ -1,5 +1,6 @@
-import { app, BrowserWindow, Menu } from 'electron';
+import { app, BrowserWindow, Menu, ipcMain } from 'electron';
 import path from 'path';
+import { createScreenshotWatcher, type ScreenshotWatcher } from './watcher';
 
 // Determine if we're in development mode
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
@@ -8,6 +9,7 @@ const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
 Menu.setApplicationMenu(null);
 
 let mainWindow: BrowserWindow | null = null;
+let screenshotWatcher: ScreenshotWatcher | null = null;
 
 const createWindow = (): void => {
   // Create the browser window
@@ -46,9 +48,57 @@ const createWindow = (): void => {
   });
 };
 
+// Initialize the screenshot watcher
+const initWatcher = (): void => {
+  screenshotWatcher = createScreenshotWatcher({
+    onNewScreenshot: (filePath: string) => {
+      console.log(`Screenshot callback triggered: ${filePath}`);
+
+      // Send to renderer if window exists
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('screenshot:new', {
+          path: filePath,
+          timestamp: Date.now(),
+        });
+
+        // Bring window to front when screenshot is detected
+        if (mainWindow.isMinimized()) {
+          mainWindow.restore();
+        }
+        mainWindow.focus();
+      }
+    },
+    debounceMs: 500,
+  });
+};
+
+// Set up IPC handlers
+const setupIPC = (): void => {
+  // Handle overlay close request
+  ipcMain.on('overlay:close', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.close();
+    }
+  });
+
+  // Handle overlay resize request
+  ipcMain.on('overlay:resize', (_event, { width, height }: { width: number; height: number }) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setSize(width, height, true);
+    }
+  });
+
+  // Handle app version request
+  ipcMain.handle('app:version', () => {
+    return app.getVersion();
+  });
+};
+
 // This method will be called when Electron has finished initialization
 app.whenReady().then(() => {
+  setupIPC();
   createWindow();
+  initWatcher();
 
   // On macOS, re-create window when dock icon is clicked
   app.on('activate', () => {
@@ -62,6 +112,13 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
+  }
+});
+
+// Clean up watcher when app is quitting
+app.on('will-quit', async () => {
+  if (screenshotWatcher) {
+    await screenshotWatcher.close();
   }
 });
 
