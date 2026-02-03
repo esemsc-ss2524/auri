@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ComponentType } from 'react';
+import type { TamboComponent } from '@tambo-ai/react';
 
 // Import domain components
 import { EventToCalendar } from '../components/domain/EventToCalendar';
@@ -8,18 +8,7 @@ import { ReceiptToExpense } from '../components/domain/ReceiptToExpense';
 import { NoteToFlashcards } from '../components/domain/NoteToFlashcards';
 import { GenericContent } from '../components/domain/GenericContent';
 
-/**
- * Tambo-style component registration
- * Compatible with @tambo-ai/react TamboComponent type
- */
-export interface TamboComponent<T extends z.ZodType = z.ZodType> {
-  name: string;
-  description: string;
-  component: ComponentType<z.infer<T> & { onAction: (actionId: string, payload?: unknown) => void }>;
-  propsSchema: T;
-}
-
-// Component schemas
+// Component schemas using Zod
 const eventSchema = z.object({
   title: z.string().describe('Event title or name'),
   date: z.string().optional().describe('Event date'),
@@ -71,97 +60,41 @@ const genericSchema = z.object({
 });
 
 /**
- * Registered Tambo components for Auri
- * These map to LLM classification types
+ * Tambo components for Auri
+ * These are registered with TamboProvider for dynamic rendering
  */
-export const components: TamboComponent[] = [
+export const tamboComponents: TamboComponent[] = [
   {
     name: 'EventToCalendar',
-    description: 'Renders event information extracted from screenshots of flyers, posters, or invitations. Provides calendar integration.',
-    component: EventToCalendar as ComponentType<any>,
+    description: 'Renders event information extracted from screenshots of flyers, posters, or invitations. Provides calendar integration. Use when the user has a screenshot of an event, concert, meeting, or invitation.',
+    component: EventToCalendar,
     propsSchema: eventSchema,
   },
   {
     name: 'ChecklistToTasks',
-    description: 'Converts handwritten or printed checklists into structured task items with completion tracking.',
-    component: ChecklistToTasks as ComponentType<any>,
+    description: 'Converts handwritten or printed checklists into structured task items with completion tracking. Use when the user has a screenshot of a todo list, shopping list, or checklist.',
+    component: ChecklistToTasks,
     propsSchema: checklistSchema,
   },
   {
     name: 'ReceiptToExpense',
-    description: 'Extracts merchant, amount, date, and line items from receipt screenshots for expense tracking.',
-    component: ReceiptToExpense as ComponentType<any>,
+    description: 'Extracts merchant, amount, date, and line items from receipt screenshots for expense tracking. Use when the user has a screenshot of a receipt, invoice, or bill.',
+    component: ReceiptToExpense,
     propsSchema: receiptSchema,
   },
   {
     name: 'NoteToFlashcards',
-    description: 'Generates flashcards from study notes, diagrams, or educational content.',
-    component: NoteToFlashcards as ComponentType<any>,
+    description: 'Generates flashcards from study notes, diagrams, or educational content. Use when the user has a screenshot of study materials, lecture notes, or educational content.',
+    component: NoteToFlashcards,
     propsSchema: flashcardsSchema,
   },
   {
     name: 'GenericContent',
-    description: 'Fallback component for screenshots that do not match specific categories. Displays extracted text and offers generic actions.',
-    component: GenericContent as ComponentType<any>,
+    description: 'Fallback component for screenshots that do not match specific categories. Displays extracted text and offers generic actions like copy, search, or save.',
+    component: GenericContent,
     propsSchema: genericSchema,
   },
 ];
-
-/**
- * Component registry class for lookup and validation
- */
-class ComponentRegistry {
-  private componentMap = new Map<string, TamboComponent>();
-
-  constructor(componentList: TamboComponent[]) {
-    componentList.forEach(comp => {
-      this.componentMap.set(comp.name, comp);
-    });
-  }
-
-  /**
-   * Get component by name
-   */
-  get(name: string): TamboComponent | undefined {
-    return this.componentMap.get(name);
-  }
-
-  /**
-   * Check if component exists
-   */
-  has(name: string): boolean {
-    return this.componentMap.has(name);
-  }
-
-  /**
-   * Validate props against component schema
-   */
-  validateProps(name: string, props: unknown): { success: true; data: unknown } | { success: false; errors: z.ZodIssue[] } {
-    const comp = this.componentMap.get(name);
-    if (!comp) {
-      return {
-        success: false,
-        errors: [{ code: 'custom', message: `Component ${name} not found`, path: [] }]
-      };
-    }
-
-    const result = comp.propsSchema.safeParse(props);
-    if (result.success) {
-      return { success: true, data: result.data };
-    }
-    return { success: false, errors: result.error.issues };
-  }
-
-  /**
-   * Get all component names
-   */
-  getNames(): string[] {
-    return Array.from(this.componentMap.keys());
-  }
-}
-
-// Export singleton registry
-export const registry = new ComponentRegistry(components);
 
 /**
  * Map classification type to component name

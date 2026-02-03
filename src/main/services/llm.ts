@@ -38,6 +38,8 @@ export interface AnalysisResult {
   props: Record<string, unknown>;
   suggestedActions: SuggestedAction[];
   rawText?: string;
+  /** Natural language message describing the analysis - used as initial Tambo message */
+  message: string;
 }
 
 /**
@@ -118,6 +120,7 @@ export class LLMService {
         suggestedActions: [
           { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
         ],
+        message: "I had trouble analyzing this screenshot. Please try again or take a clearer photo.",
       };
     }
   }
@@ -160,7 +163,8 @@ Respond with ONLY valid JSON in this exact format (no markdown, no explanation):
   },
   "suggestedActions": [
     { "id": "action_id", "label": "Display Label", "type": "primary|secondary" }
-  ]
+  ],
+  "message": "A brief, friendly 1-2 sentence description of what you found. Example: 'I found an event! It looks like a jazz concert at Blue Note on February 15th.'"
 }
 
 PROPS EXAMPLES:
@@ -229,17 +233,19 @@ For GenericContent:
 
     try {
       const parsed = JSON.parse(jsonStr);
+      const classificationType = this.validateClassificationType(parsed.classification?.type);
 
       // Validate and normalize the response
       return {
         classification: {
-          type: this.validateClassificationType(parsed.classification?.type),
+          type: classificationType,
           confidence: Math.max(0, Math.min(1, parsed.classification?.confidence ?? 0.5)),
         },
         component: this.validateComponentType(parsed.component),
         props: parsed.props ?? {},
-        suggestedActions: this.normalizeActions(parsed.suggestedActions, parsed.classification?.type),
+        suggestedActions: this.normalizeActions(parsed.suggestedActions, classificationType),
         rawText: text,
+        message: parsed.message || this.generateDefaultMessage(classificationType, parsed.props),
       };
     } catch (parseError) {
       console.error('Failed to parse LLM response:', parseError);
@@ -261,6 +267,7 @@ For GenericContent:
           { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
         ],
         rawText: text,
+        message: "I found some content in your screenshot. You can copy the text or let me know what you'd like to do with it.",
       };
     }
   }
@@ -332,6 +339,32 @@ For GenericContent:
           { id: 'copy', label: 'Copy Text', type: 'primary' },
           { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
         ];
+    }
+  }
+
+  /**
+   * Generate a default message if LLM didn't provide one
+   */
+  private generateDefaultMessage(type: ClassificationType, props: Record<string, unknown>): string {
+    switch (type) {
+      case 'event':
+        const eventTitle = props.title || 'an event';
+        const eventDate = props.date ? ` on ${props.date}` : '';
+        return `I found an event: "${eventTitle}"${eventDate}. Would you like to add it to your calendar?`;
+      case 'checklist':
+        const itemCount = Array.isArray(props.items) ? props.items.length : 0;
+        const listTitle = props.title || 'a checklist';
+        return `I found ${listTitle} with ${itemCount} items. Want me to create tasks from these?`;
+      case 'receipt':
+        const merchant = props.merchant || 'a store';
+        const total = props.total ? ` for $${props.total}` : '';
+        return `I found a receipt from ${merchant}${total}. Would you like to log this expense?`;
+      case 'note':
+        const topic = props.topic || 'some study notes';
+        const cardCount = Array.isArray(props.cards) ? props.cards.length : 0;
+        return `I found ${topic} and created ${cardCount} flashcards. Want to review or export them?`;
+      default:
+        return "I analyzed your screenshot. Let me know what you'd like to do with this content.";
     }
   }
 

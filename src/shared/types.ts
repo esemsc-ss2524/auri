@@ -17,6 +17,8 @@ export interface AnalysisResult {
   component: string;
   props: Record<string, unknown>;
   suggestedActions: Action[];
+  /** Natural language message describing the analysis - used as initial Tambo message */
+  message: string;
 }
 
 // Action definition

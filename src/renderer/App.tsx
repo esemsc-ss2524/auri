@@ -1,23 +1,12 @@
-import { useState, useEffect } from 'react';
-import type { ScreenshotData, OverlayStatus, AnalysisResult, Action } from '../shared/types';
-import { TamboRenderer } from './components/TamboRenderer';
+import { useState, useEffect, useMemo } from 'react';
+import { TamboProvider } from '@tambo-ai/react';
+import type { InitialTamboThreadMessage } from '@tambo-ai/react';
+import type { ScreenshotData, OverlayStatus, AnalysisResult } from '../shared/types';
+import { tamboComponents, getComponentForType } from './tambo/registry';
+import { TamboChat } from './components/TamboChat';
 
-// Icons for different classification types
-const TYPE_ICONS: Record<string, string> = {
-  event: '📅',
-  checklist: '✅',
-  receipt: '🧾',
-  note: '📚',
-  unknown: '📄',
-};
-
-const TYPE_LABELS: Record<string, string> = {
-  event: 'Event Detected',
-  checklist: 'Checklist Detected',
-  receipt: 'Receipt Detected',
-  note: 'Study Notes Detected',
-  unknown: 'Content Analyzed',
-};
+// Tambo API key from environment (injected via preload or vite env)
+const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_TAMBO_API_KEY || '';
 
 export function App() {
   const [screenshot, setScreenshot] = useState<ScreenshotData | null>(null);
@@ -40,7 +29,7 @@ export function App() {
         setActionMessage(null);
 
         try {
-          // Call LLM for analysis
+          // Call Gemini for initial analysis
           const result = await window.auriAPI.analyzeScreenshot(data.path);
 
           if (result.success && result.data) {
@@ -86,7 +75,6 @@ export function App() {
     setActionMessage(null);
 
     try {
-      // Use payload if provided, otherwise use analysis props
       const actionPayload = payload || analysis?.props;
       const result = await window.auriAPI.executeAction(actionId, actionPayload);
 
@@ -110,90 +98,131 @@ export function App() {
     }
   };
 
+  // Create initial messages for Tambo thread from Gemini analysis
+  const initialMessages = useMemo<InitialTamboThreadMessage[]>(() => {
+    if (!analysis) return [];
+
+    // Create the initial assistant message with the component render request
+    return [
+      {
+        role: 'assistant' as const,
+        content: analysis.message,
+        componentName: analysis.component || getComponentForType(analysis.classification.type),
+        componentProps: analysis.props,
+      },
+    ];
+  }, [analysis]);
+
   // Get just the filename from the path
   const getFilename = (filepath: string) => {
     return filepath.split('/').pop() || filepath;
   };
 
+  // Render loading/error states outside TamboProvider
+  if (status !== 'ready' || !analysis) {
+    return (
+      <div className="overlay-container">
+        <header className="overlay-header">
+          <div className="header-title">
+            <span className="logo">✨</span>
+            <span className="title">Auri</span>
+          </div>
+          <button className="close-button" onClick={handleClose} title="Close (Esc)">
+            ×
+          </button>
+        </header>
+
+        <main className="overlay-body">
+          {status === 'loading' && (
+            <div className="status-message">
+              <div className="spinner" />
+              <p>Waiting for screenshot...</p>
+            </div>
+          )}
+
+          {status === 'analyzing' && screenshot && (
+            <div className="status-message">
+              <div className="spinner" />
+              <p>Analyzing with Gemini...</p>
+              <span className="filename">{getFilename(screenshot.path)}</span>
+            </div>
+          )}
+
+          {status === 'executing' && (
+            <div className="status-message">
+              <div className="spinner" />
+              <p>Processing...</p>
+            </div>
+          )}
+
+          {status === 'success' && (
+            <div className="status-message success">
+              <span className="icon">✓</span>
+              <p>{actionMessage || 'Success!'}</p>
+            </div>
+          )}
+
+          {status === 'ready' && !analysis && screenshot && (
+            <div className="status-message">
+              <span className="icon">📷</span>
+              <p>No analysis data</p>
+              <button className="btn btn-secondary" onClick={handleClose}>
+                Close
+              </button>
+            </div>
+          )}
+
+          {status === 'error' && (
+            <div className="error-message">
+              <span className="icon">⚠️</span>
+              <p>{error || 'Something went wrong'}</p>
+              <div className="error-hint">
+                {error?.includes('API') ? 'Check GEMINI_API_KEY is set' : 'Try taking another screenshot'}
+              </div>
+              <button className="btn btn-secondary" onClick={handleClose}>
+                Close
+              </button>
+            </div>
+          )}
+        </main>
+
+        <footer className="overlay-footer">
+          <span className="hint">Press Esc to close</span>
+        </footer>
+      </div>
+    );
+  }
+
+  // Render with Tambo when analysis is ready
   return (
-    <div className="overlay-container">
-      {/* Draggable header */}
-      <header className="overlay-header">
-        <div className="header-title">
-          <span className="logo">✨</span>
-          <span className="title">Auri</span>
-        </div>
-        <button className="close-button" onClick={handleClose} title="Close (Esc)">
-          ×
-        </button>
-      </header>
-
-      {/* Main content */}
-      <main className="overlay-body">
-        {status === 'loading' && (
-          <div className="status-message">
-            <div className="spinner" />
-            <p>Waiting for screenshot...</p>
+    <TamboProvider
+      apiKey={TAMBO_API_KEY}
+      components={tamboComponents}
+      initialMessages={initialMessages}
+    >
+      <div className="overlay-container">
+        <header className="overlay-header">
+          <div className="header-title">
+            <span className="logo">✨</span>
+            <span className="title">Auri</span>
           </div>
-        )}
+          <button className="close-button" onClick={handleClose} title="Close (Esc)">
+            ×
+          </button>
+        </header>
 
-        {status === 'analyzing' && screenshot && (
-          <div className="status-message">
-            <div className="spinner" />
-            <p>Analyzing with Gemini...</p>
-            <span className="filename">{getFilename(screenshot.path)}</span>
-          </div>
-        )}
-
-        {status === 'executing' && (
-          <div className="status-message">
-            <div className="spinner" />
-            <p>Processing...</p>
-          </div>
-        )}
-
-        {status === 'success' && (
-          <div className="status-message success">
-            <span className="icon">✓</span>
-            <p>{actionMessage || 'Success!'}</p>
-          </div>
-        )}
-
-        {status === 'ready' && analysis && (
-          <TamboRenderer
+        <main className="overlay-body">
+          <TamboChat
             analysis={analysis}
             onAction={handleAction}
+            onClose={handleClose}
           />
-        )}
+        </main>
 
-        {status === 'ready' && !analysis && screenshot && (
-          <div className="status-message">
-            <span className="icon">📷</span>
-            <p>No analysis data</p>
-            <button className="btn btn-secondary" onClick={handleClose}>
-              Close
-            </button>
-          </div>
-        )}
-
-        {status === 'error' && (
-          <div className="error-message">
-            <span className="icon">⚠️</span>
-            <p>{error || 'Something went wrong'}</p>
-            <div className="error-hint">
-              {error?.includes('API') ? 'Check GEMINI_API_KEY is set' : 'Try taking another screenshot'}
-            </div>
-            <button className="btn btn-secondary" onClick={handleClose}>
-              Close
-            </button>
-          </div>
-        )}
-      </main>
-
-      {/* Footer */}
-      <footer className="overlay-footer">
-        <span className="hint">Press Esc to close</span>
-      </footer>
-    </div>
+        <footer className="overlay-footer">
+          <span className="hint">Chat to refine • Esc to close</span>
+        </footer>
+      </div>
+    </TamboProvider>
   );
 }
