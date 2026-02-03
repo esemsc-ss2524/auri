@@ -1,8 +1,11 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, Menu } from 'electron';
 import path from 'path';
 
 // Determine if we're in development mode
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
+
+// Remove the application menu (File, Edit, View, etc.)
+Menu.setApplicationMenu(null);
 
 let mainWindow: BrowserWindow | null = null;
 
