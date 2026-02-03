@@ -1,7 +1,8 @@
-import { app, BrowserWindow, Menu, ipcMain } from 'electron';
+import { app, BrowserWindow, Menu, ipcMain, clipboard } from 'electron';
 import path from 'path';
 import { createScreenshotWatcher, type ScreenshotWatcher } from './watcher';
 import { WindowManager } from './windowManager';
+import { getLLMService, type AnalysisResult } from './services/llm';
 
 // Remove the application menu (File, Edit, View, etc.)
 Menu.setApplicationMenu(null);
@@ -59,10 +60,110 @@ const setupIPC = (): void => {
   ipcMain.handle('app:version', () => {
     return app.getVersion();
   });
+
+  // Handle LLM analysis request
+  ipcMain.handle('llm:analyze', async (_event, imagePath: string): Promise<{ success: boolean; data?: AnalysisResult; error?: string }> => {
+    const llmService = getLLMService();
+
+    if (!llmService) {
+      return {
+        success: false,
+        error: 'LLM service not configured. Please set GEMINI_API_KEY environment variable.',
+      };
+    }
+
+    try {
+      console.log(`Starting LLM analysis for: ${imagePath}`);
+      const result = await llmService.analyze(imagePath);
+      console.log(`LLM analysis complete:`, result.classification);
+      return { success: true, data: result };
+    } catch (error) {
+      console.error('LLM analysis failed:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error during analysis',
+      };
+    }
+  });
+
+  // Handle action execution
+  ipcMain.handle('action:execute', async (_event, { type, payload }: { type: string; payload: unknown }): Promise<{ success: boolean; data?: unknown; error?: string }> => {
+    console.log(`Executing action: ${type}`, payload);
+
+    try {
+      switch (type) {
+        case 'copy': {
+          // Copy text to clipboard
+          const text = typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
+          clipboard.writeText(text);
+          return { success: true, data: { copied: true } };
+        }
+
+        case 'calendar:create': {
+          // For MVP: Just log and return success
+          // In production: Would create ICS file or integrate with calendar API
+          console.log('Calendar event data:', payload);
+          return { success: true, data: { message: 'Calendar integration coming soon!' } };
+        }
+
+        case 'tasks:create': {
+          // For MVP: Copy tasks to clipboard
+          const tasks = payload as { items?: Array<{ text: string; completed: boolean }> };
+          if (tasks.items) {
+            const text = tasks.items.map(item => `${item.completed ? '✓' : '☐'} ${item.text}`).join('\n');
+            clipboard.writeText(text);
+            return { success: true, data: { message: 'Tasks copied to clipboard!' } };
+          }
+          return { success: false, error: 'No tasks to copy' };
+        }
+
+        case 'expense:log': {
+          // For MVP: Copy expense details to clipboard
+          const expense = payload as { merchant?: string; total?: number; currency?: string };
+          const text = `Expense: ${expense.merchant || 'Unknown'} - ${expense.currency || '$'}${expense.total || 0}`;
+          clipboard.writeText(text);
+          return { success: true, data: { message: 'Expense copied to clipboard!' } };
+        }
+
+        case 'flashcards:export': {
+          // For MVP: Copy flashcards to clipboard
+          const flashcards = payload as { cards?: Array<{ front: string; back: string }> };
+          if (flashcards.cards) {
+            const text = flashcards.cards.map((card, i) => `Card ${i + 1}:\nQ: ${card.front}\nA: ${card.back}`).join('\n\n');
+            clipboard.writeText(text);
+            return { success: true, data: { message: 'Flashcards copied to clipboard!' } };
+          }
+          return { success: false, error: 'No flashcards to export' };
+        }
+
+        case 'dismiss': {
+          // Just close the overlay
+          return { success: true };
+        }
+
+        default:
+          return { success: false, error: `Unknown action type: ${type}` };
+      }
+    } catch (error) {
+      console.error('Action execution failed:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error during action',
+      };
+    }
+  });
 };
 
 // This method will be called when Electron has finished initialization
 app.whenReady().then(() => {
+  // Check for API key
+  if (!process.env.GEMINI_API_KEY) {
+    console.warn('⚠️  GEMINI_API_KEY not set - LLM analysis will not work!');
+    console.warn('   Set it with: export GEMINI_API_KEY=your-api-key');
+  } else {
+    console.log('✓ Gemini API key configured');
+  }
+
   setupIPC();
   initWindowManager();
   initWatcher();

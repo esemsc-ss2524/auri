@@ -317,6 +317,376 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+/* Analysis Results */
+.analysis-result {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.analysis-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.type-icon {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.type-info {
+  flex: 1;
+}
+
+.type-info h2 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  text-transform: capitalize;
+}
+
+.confidence {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.confidence.high {
+  color: var(--color-success);
+}
+
+.confidence.medium {
+  color: var(--color-warning);
+}
+
+.confidence.low {
+  color: var(--color-error);
+}
+
+/* Analysis Content Sections */
+.analysis-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.analysis-section {
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.analysis-section h3 {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-secondary);
+  margin-bottom: 8px;
+}
+
+/* Properties Grid */
+.props-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.prop-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.prop-item.full-width {
+  grid-column: 1 / -1;
+}
+
+.prop-label {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.prop-value {
+  font-size: 13px;
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.prop-value.large {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+/* Checklist Items */
+.checklist-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.checklist-item .checkbox {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-border);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.checklist-item.completed .checkbox {
+  background: var(--color-success);
+  border-color: var(--color-success);
+  color: white;
+  font-size: 10px;
+}
+
+.checklist-item.completed .text {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}
+
+/* Receipt Items */
+.receipt-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.receipt-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--color-border);
+}
+
+.receipt-item:last-child {
+  border-bottom: none;
+}
+
+.receipt-item .name {
+  color: var(--color-text);
+}
+
+.receipt-item .price {
+  color: var(--color-text-secondary);
+  font-family: ui-monospace, monospace;
+}
+
+.receipt-total {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 2px solid var(--color-border);
+}
+
+/* Flashcards Preview */
+.flashcards-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.flashcard-item {
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+}
+
+.flashcard-item .front {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text);
+  margin-bottom: 6px;
+}
+
+.flashcard-item .back {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  padding-left: 8px;
+  border-left: 2px solid var(--color-primary);
+}
+
+/* Summary Text */
+.summary-text {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text);
+}
+
+/* Property Title */
+.prop-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+  margin-bottom: 8px;
+}
+
+.prop-description {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+
+/* Receipt Total */
+.prop-total {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.prop-total .currency {
+  font-size: 16px;
+}
+
+.prop-total .amount {
+  font-variant-numeric: tabular-nums;
+}
+
+/* More Items */
+.more-items {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  font-style: italic;
+  padding-top: 4px;
+}
+
+/* Checklist List Items */
+.checklist-items {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.checklist-items li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.checklist-items li .check {
+  flex-shrink: 0;
+  width: 18px;
+  color: var(--color-primary);
+}
+
+.checklist-items li.completed .check {
+  color: var(--color-success);
+}
+
+.checklist-items li.completed .text {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}
+
+/* Flashcards */
+.flashcard-count {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-bottom: 8px;
+}
+
+.flashcard-preview {
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  margin-bottom: 8px;
+}
+
+.flashcard-preview:last-child {
+  margin-bottom: 0;
+}
+
+.flashcard-preview .question {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text);
+  margin-bottom: 4px;
+}
+
+.flashcard-preview .answer {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  padding-left: 8px;
+  border-left: 2px solid var(--color-primary);
+}
+
+/* Extracted Text */
+.extracted-text {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+  background: var(--color-bg-secondary);
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  font-family: ui-monospace, monospace;
+}
+
+/* Success State */
+.status-message.success {
+  color: var(--color-success);
+}
+
+.status-message.success .icon {
+  font-size: 48px;
+  color: var(--color-success);
+}
+
+/* Action Success State */
+.action-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 12px;
+  text-align: center;
+}
+
+.action-success .icon {
+  font-size: 40px;
+}
+
+.action-success h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-success);
+}
+
+.action-success p {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+/* Error Hint */
+.error-hint {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-top: 8px;
+}
+
 /* Scrollbar styles */
 ::-webkit-scrollbar {
   width: 6px;
