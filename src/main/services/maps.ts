@@ -193,11 +193,20 @@ export async function getRoute(
     throw new Error('Global fetch is not available in this Electron runtime');
   }
 
-  // OSRM's public endpoint doesn't support transit. Approximate using driving.
-  const profile: 'driving' | 'walking' = mode === 'walking' ? 'walking' : 'driving';
+  // OSRM's public demo server always responds with car timings, even for `walking`.
+  // Use the OpenStreetMap-hosted OSRM instances that are built with the relevant profile.
+  const profileUsed: 'driving' | 'walking' = mode === 'walking' ? 'walking' : 'driving';
+  const baseUrl =
+    profileUsed === 'walking'
+      ? 'https://routing.openstreetmap.de/routed-foot'
+      : 'https://routing.openstreetmap.de/routed-car';
+
+  // OSRM's API expects the profile segment, but these hosted instances are already
+  // specialized by hostname. Keep the path as `driving`.
+  const osrmPathProfile = 'driving';
 
   const url = new URL(
-    `https://router.project-osrm.org/route/v1/${profile}/${origin.lng},${origin.lat};${destination.lng},${destination.lat}`
+    `${baseUrl}/route/v1/${osrmPathProfile}/${origin.lng},${origin.lat};${destination.lng},${destination.lat}`
   );
   url.searchParams.set('overview', 'full');
   url.searchParams.set('geometries', 'geojson');
@@ -251,7 +260,7 @@ export async function getRoute(
   return {
     distanceMeters: route.distance,
     durationSeconds: route.duration,
-    profileUsed: profile,
+    profileUsed,
     geometry: route.geometry,
   };
 }
