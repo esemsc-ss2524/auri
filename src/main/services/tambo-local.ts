@@ -5,8 +5,8 @@ import os from 'os';
 import { EventEmitter } from 'events';
 
 export interface TamboLocalConfig {
-  /** Path to tambo repo (default: ~/.auri/tambo) */
-  tamboPath?: string;
+  /** Path to auri config (default: ~/.auri) */
+  auriPath?: string;
   /** API port (default: 3001) */
   apiPort?: number;
   /** LLM provider for Tambo agent */
@@ -25,11 +25,12 @@ export interface TamboStatus {
   apiUrl: string | null;
   error: string | null;
   logs: string[];
+  mode: 'docker' | 'source' | null;
 }
 
 /**
  * Service to manage local Tambo deployment
- * Handles starting, stopping, and monitoring the Tambo API
+ * Supports both Docker and source-based setups
  */
 export class TamboLocalService extends EventEmitter {
   private process: ChildProcess | null = null;
@@ -40,13 +41,16 @@ export class TamboLocalService extends EventEmitter {
     apiUrl: null,
     error: null,
     logs: [],
+    mode: null,
   };
   private maxLogs = 100;
+  private healthCheckInterval: NodeJS.Timeout | null = null;
 
   constructor(config: TamboLocalConfig = {}) {
     super();
+    const auriPath = config.auriPath || path.join(os.homedir(), '.auri');
     this.config = {
-      tamboPath: config.tamboPath || path.join(os.homedir(), '.auri', 'tambo'),
+      auriPath,
       apiPort: config.apiPort || 3001,
       llmProvider: config.llmProvider || 'openai',
       llmApiKey: config.llmApiKey || process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY || '',
@@ -56,11 +60,11 @@ export class TamboLocalService extends EventEmitter {
   }
 
   /**
-   * Check if Tambo is installed locally
+   * Check if Docker setup exists
    */
-  async isInstalled(): Promise<boolean> {
+  async hasDockerSetup(): Promise<boolean> {
     try {
-      await fs.access(path.join(this.config.tamboPath, 'package.json'));
+      await fs.access(path.join(this.config.auriPath, 'docker-compose.yml'));
       return true;
     } catch {
       return false;
@@ -68,11 +72,23 @@ export class TamboLocalService extends EventEmitter {
   }
 
   /**
-   * Check if Docker is available (required for Tambo DB)
+   * Check if source setup exists
    */
-  async isDockerAvailable(): Promise<boolean> {
+  async hasSourceSetup(): Promise<boolean> {
+    try {
+      await fs.access(path.join(this.config.auriPath, 'tambo', 'package.json'));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Check if Docker is running
+   */
+  async isDockerRunning(): Promise<boolean> {
     return new Promise((resolve) => {
-      exec('docker --version', (error) => {
+      exec('docker info', (error) => {
         resolve(!error);
       });
     });
@@ -93,87 +109,173 @@ export class TamboLocalService extends EventEmitter {
   }
 
   /**
+   * Detect the best way to run Tambo
+   */
+  async detectMode(): Promise<'docker' | 'source' | null> {
+    // Prefer Docker if available
+    const hasDocker = await this.hasDockerSetup();
+    const dockerRunning = await this.isDockerRunning();
+
+    if (hasDocker && dockerRunning) {
+      return 'docker';
+    }
+
+    // Fall back to source
+    const hasSource = await this.hasSourceSetup();
+    if (hasSource) {
+      return 'source';
+    }
+
+    return null;
+  }
+
+  /**
    * Start the local Tambo API
    */
   async start(): Promise<void> {
     if (this.status.running) {
-      console.log('[TamboLocal] Already running');
+      this.log('Already running');
       return;
     }
 
-    // Check prerequisites
-    const installed = await this.isInstalled();
-    if (!installed) {
-      this.status.error = 'Tambo not installed. Run: auri setup-tambo';
+    // Detect mode
+    const mode = await this.detectMode();
+    if (!mode) {
+      this.status.error = 'Tambo not installed. Run: ./scripts/setup-tambo-local.sh';
       this.emit('error', this.status.error);
       throw new Error(this.status.error);
     }
 
-    if (!this.config.llmApiKey) {
-      this.status.error = 'No LLM API key configured. Set OPENAI_API_KEY or ANTHROPIC_API_KEY';
-      this.emit('error', this.status.error);
-      throw new Error(this.status.error);
-    }
+    this.status.mode = mode;
+    this.log(`Starting Tambo in ${mode} mode...`);
 
-    this.log('Starting Tambo API...');
+    try {
+      if (mode === 'docker') {
+        await this.startDocker();
+      } else {
+        await this.startSource();
+      }
+
+      // Start health check
+      this.startHealthCheck();
+    } catch (error) {
+      this.status.error = error instanceof Error ? error.message : 'Failed to start';
+      this.status.running = false;
+      this.emit('error', this.status.error);
+      throw error;
+    }
+  }
+
+  /**
+   * Start using Docker Compose
+   */
+  private async startDocker(): Promise<void> {
+    this.log('Starting via Docker Compose...');
     this.status.running = true;
     this.status.error = null;
 
-    // Start the Tambo API process
-    this.process = spawn('npm', ['run', 'start:api'], {
-      cwd: this.config.tamboPath,
+    this.process = spawn('docker', ['compose', 'up'], {
+      cwd: this.config.auriPath,
+      shell: true,
+    });
+
+    this.setupProcessHandlers();
+    await this.waitForReady(60000); // Docker may take longer to start
+  }
+
+  /**
+   * Start from source
+   */
+  private async startSource(): Promise<void> {
+    const tamboPath = path.join(this.config.auriPath, 'tambo');
+
+    if (!this.config.llmApiKey) {
+      throw new Error('No LLM API key configured. Edit ~/.auri/tambo/.env');
+    }
+
+    this.log('Starting from source...');
+    this.status.running = true;
+    this.status.error = null;
+
+    // Determine the start command
+    const packageJson = JSON.parse(
+      await fs.readFile(path.join(tamboPath, 'package.json'), 'utf-8')
+    );
+    const scripts = packageJson.scripts || {};
+
+    let startCommand = 'start';
+    if (scripts['start:api']) {
+      startCommand = 'start:api';
+    } else if (scripts['dev']) {
+      startCommand = 'dev';
+    }
+
+    this.process = spawn('npm', ['run', startCommand], {
+      cwd: tamboPath,
       env: {
         ...process.env,
         PORT: String(this.config.apiPort),
         NODE_ENV: 'production',
-        // LLM configuration
+        NODE_OPTIONS: '--max-old-space-size=2048',
         LLM_PROVIDER: this.config.llmProvider,
         OPENAI_API_KEY: this.config.llmProvider === 'openai' ? this.config.llmApiKey : '',
         ANTHROPIC_API_KEY: this.config.llmProvider === 'anthropic' ? this.config.llmApiKey : '',
-        // Logging
         LOG_LEVEL: this.config.logLevel,
       },
       shell: true,
     });
 
-    // Capture stdout
+    this.setupProcessHandlers();
+    await this.waitForReady(30000);
+  }
+
+  /**
+   * Setup stdout/stderr handlers for the process
+   */
+  private setupProcessHandlers(): void {
+    if (!this.process) return;
+
     this.process.stdout?.on('data', (data) => {
       const message = data.toString().trim();
-      this.log(message);
-      this.emit('log', message);
+      if (message) {
+        this.log(message);
+        this.emit('log', message);
 
-      // Check if API is ready
-      if (message.includes('Listening') || message.includes('started')) {
-        this.status.ready = true;
-        this.status.apiUrl = `http://localhost:${this.config.apiPort}`;
-        this.emit('ready', this.status.apiUrl);
+        // Check if API is ready
+        if (message.toLowerCase().includes('listening') ||
+            message.toLowerCase().includes('started') ||
+            message.toLowerCase().includes('ready')) {
+          this.status.ready = true;
+          this.status.apiUrl = `http://localhost:${this.config.apiPort}`;
+          this.emit('ready', this.status.apiUrl);
+        }
       }
     });
 
-    // Capture stderr
     this.process.stderr?.on('data', (data) => {
       const message = data.toString().trim();
-      this.log(`[ERROR] ${message}`);
-      this.emit('log', `[ERROR] ${message}`);
+      if (message) {
+        this.log(`[ERROR] ${message}`);
+        this.emit('log', `[ERROR] ${message}`);
+      }
     });
 
-    // Handle process exit
     this.process.on('exit', (code) => {
-      this.log(`Tambo process exited with code ${code}`);
+      this.log(`Process exited with code ${code}`);
       this.status.running = false;
       this.status.ready = false;
+      this.status.apiUrl = null;
       this.process = null;
+      this.stopHealthCheck();
       this.emit('exit', code);
     });
 
     this.process.on('error', (error) => {
       this.status.error = error.message;
       this.status.running = false;
+      this.stopHealthCheck();
       this.emit('error', error);
     });
-
-    // Wait for API to be ready (with timeout)
-    await this.waitForReady(30000);
   }
 
   /**
@@ -186,44 +288,109 @@ export class TamboLocalService extends EventEmitter {
         this.status.ready = true;
         this.status.apiUrl = `http://localhost:${this.config.apiPort}`;
         this.log('Tambo API is ready');
+        this.emit('ready', this.status.apiUrl);
         return;
       }
-      await new Promise((r) => setTimeout(r, 500));
+      await new Promise((r) => setTimeout(r, 1000));
     }
     throw new Error('Tambo API failed to start within timeout');
+  }
+
+  /**
+   * Start periodic health checks
+   */
+  private startHealthCheck(): void {
+    this.stopHealthCheck();
+    this.healthCheckInterval = setInterval(async () => {
+      const wasReady = this.status.ready;
+      const isReady = await this.isApiReady();
+
+      if (wasReady && !isReady) {
+        this.log('API became unhealthy');
+        this.status.ready = false;
+        this.emit('unhealthy');
+      } else if (!wasReady && isReady) {
+        this.log('API became healthy');
+        this.status.ready = true;
+        this.status.apiUrl = `http://localhost:${this.config.apiPort}`;
+        this.emit('ready', this.status.apiUrl);
+      }
+    }, 10000);
+  }
+
+  /**
+   * Stop health checks
+   */
+  private stopHealthCheck(): void {
+    if (this.healthCheckInterval) {
+      clearInterval(this.healthCheckInterval);
+      this.healthCheckInterval = null;
+    }
   }
 
   /**
    * Stop the local Tambo API
    */
   async stop(): Promise<void> {
-    if (!this.process) {
-      return;
+    this.stopHealthCheck();
+
+    if (this.status.mode === 'docker') {
+      await this.stopDocker();
+    } else if (this.process) {
+      await this.stopSource();
     }
 
-    this.log('Stopping Tambo API...');
+    this.status.running = false;
+    this.status.ready = false;
+    this.status.apiUrl = null;
+    this.status.mode = null;
+    this.log('Tambo stopped');
+  }
+
+  /**
+   * Stop Docker Compose
+   */
+  private async stopDocker(): Promise<void> {
+    this.log('Stopping Docker containers...');
+
+    // Kill the compose process
+    if (this.process) {
+      this.process.kill('SIGTERM');
+    }
+
+    // Also run docker compose down
+    return new Promise((resolve) => {
+      exec('docker compose down', { cwd: this.config.auriPath }, () => {
+        this.process = null;
+        resolve();
+      });
+    });
+  }
+
+  /**
+   * Stop source process
+   */
+  private async stopSource(): Promise<void> {
+    if (!this.process) return;
+
+    this.log('Stopping process...');
     this.process.kill('SIGTERM');
 
-    // Wait for graceful shutdown
     await new Promise<void>((resolve) => {
       const timeout = setTimeout(() => {
         if (this.process) {
           this.process.kill('SIGKILL');
         }
+        this.process = null;
         resolve();
       }, 5000);
 
       this.process?.on('exit', () => {
         clearTimeout(timeout);
+        this.process = null;
         resolve();
       });
     });
-
-    this.status.running = false;
-    this.status.ready = false;
-    this.status.apiUrl = null;
-    this.process = null;
-    this.log('Tambo API stopped');
   }
 
   /**
@@ -259,7 +426,7 @@ export class TamboLocalService extends EventEmitter {
    * Add log entry
    */
   private log(message: string): void {
-    const timestamp = new Date().toISOString();
+    const timestamp = new Date().toISOString().split('T')[1].split('.')[0];
     const entry = `[${timestamp}] ${message}`;
     this.status.logs.push(entry);
 
