@@ -1474,3 +1474,131 @@ button:focus-visible {
   color: var(--color-text);
   line-height: 1.5;
 }
+
+/* ================================================
+   COMPONENT VIEW LAYOUT
+   ================================================ */
+
+/* Main content area with component */
+.overlay-body.component-view {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ================================================
+   REFINEMENT CHAT (Bottom bar)
+   ================================================ */
+
+.refinement-area {
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+  padding: 8px 12px;
+}
+
+.refinement-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.refinement-chat.expanded {
+  max-height: 200px;
+}
+
+/* Chat history */
+.chat-history {
+  max-height: 120px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 8px;
+}
+
+.chat-bubble {
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  line-height: 1.4;
+  max-width: 85%;
+}
+
+.chat-bubble.user {
+  background: var(--color-primary);
+  color: white;
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+}
+
+.chat-bubble.assistant {
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+}
+
+/* Refinement input */
+.refinement-input {
+  display: flex;
+  gap: 8px;
+}
+
+.refinement-input input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  background: white;
+  color: var(--color-text);
+}
+
+.refinement-input input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
+}
+
+.refinement-input input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.refinement-input button {
+  padding: 8px 16px;
+  background: var(--color-primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.refinement-input button:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.refinement-input button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Toggle chat button */
+.toggle-chat {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 4px 0;
+  text-align: center;
+}
+
+.toggle-chat:hover {
+  color: var(--color-text);
+}

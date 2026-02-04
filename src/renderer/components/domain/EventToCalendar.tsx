@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useTamboComponentState } from '@tambo-ai/react';
 import { EditableField, ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
 
@@ -10,11 +10,12 @@ export interface EventToCalendarProps {
   description?: string;
   organizer?: string;
   url?: string;
-  onAction: (actionId: string, payload?: unknown) => void;
+  onAction?: (actionId: string, payload?: unknown) => void;
 }
 
 /**
  * Event display component with calendar integration
+ * Uses useTamboComponentState so fields can be updated via conversation
  */
 export function EventToCalendar({
   title: initialTitle,
@@ -24,12 +25,12 @@ export function EventToCalendar({
   description: initialDescription,
   onAction,
 }: EventToCalendarProps) {
-  // Editable state
-  const [title, setTitle] = useState(initialTitle);
-  const [date, setDate] = useState(initialDate || '');
-  const [time, setTime] = useState(initialTime || '');
-  const [location, setLocation] = useState(initialLocation || '');
-  const [description, setDescription] = useState(initialDescription || '');
+  // Use Tambo component state so AI can update these fields through conversation
+  const [title, setTitle] = useTamboComponentState('title', initialTitle, initialTitle);
+  const [date, setDate] = useTamboComponentState('date', initialDate || '', initialDate);
+  const [time, setTime] = useTamboComponentState('time', initialTime || '', initialTime);
+  const [location, setLocation] = useTamboComponentState('location', initialLocation || '', initialLocation);
+  const [description, setDescription] = useTamboComponentState('description', initialDescription || '', initialDescription);
 
   const actions: Action[] = [
     { id: 'calendar:create', label: 'Add to Calendar', type: 'primary' },
@@ -37,6 +38,7 @@ export function EventToCalendar({
   ];
 
   const handleAction = (actionId: string) => {
+    if (!onAction) return;
     if (actionId === 'calendar:create') {
       onAction(actionId, { title, date, time, location, description });
     } else {

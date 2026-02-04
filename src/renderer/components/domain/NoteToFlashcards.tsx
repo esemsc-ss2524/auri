@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTamboComponentState } from '@tambo-ai/react';
 import { EditableField, ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
 
@@ -12,11 +13,12 @@ export interface NoteToFlashcardsProps {
   topic?: string;
   cards: Flashcard[];
   source?: string;
-  onAction: (actionId: string, payload?: unknown) => void;
+  onAction?: (actionId: string, payload?: unknown) => void;
 }
 
 /**
  * Flashcards component for study notes
+ * Uses useTamboComponentState so AI can update through conversation
  */
 export function NoteToFlashcards({
   topic: initialTopic,
@@ -24,8 +26,10 @@ export function NoteToFlashcards({
   source,
   onAction,
 }: NoteToFlashcardsProps) {
-  const [topic, setTopic] = useState(initialTopic || 'Study Notes');
-  const [cards, setCards] = useState<Flashcard[]>(initialCards || []);
+  // Use Tambo component state for AI-updatable fields
+  const [topic, setTopic] = useTamboComponentState('topic', initialTopic || 'Study Notes', initialTopic);
+  const [cards, setCards] = useTamboComponentState<Flashcard[]>('cards', initialCards || [], initialCards);
+  // Local state for navigation (not AI-controlled)
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);
 
@@ -66,6 +70,7 @@ export function NoteToFlashcards({
   };
 
   const handleAction = (actionId: string) => {
+    if (!onAction) return;
     if (actionId === 'flashcards:export') {
       onAction(actionId, { topic, cards, source });
     } else {

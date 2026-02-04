@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTamboComponentState } from '@tambo-ai/react';
 import { EditableField, ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
 
@@ -12,11 +13,12 @@ export interface ChecklistToTasksProps {
   title?: string;
   items: TaskItem[];
   dueDate?: string;
-  onAction: (actionId: string, payload?: unknown) => void;
+  onAction?: (actionId: string, payload?: unknown) => void;
 }
 
 /**
  * Checklist component with task management
+ * Uses useTamboComponentState so AI can update through conversation
  */
 export function ChecklistToTasks({
   title: initialTitle,
@@ -24,9 +26,11 @@ export function ChecklistToTasks({
   dueDate: initialDueDate,
   onAction,
 }: ChecklistToTasksProps) {
-  const [title, setTitle] = useState(initialTitle || 'Checklist');
-  const [items, setItems] = useState<TaskItem[]>(initialItems || []);
-  const [dueDate, setDueDate] = useState(initialDueDate || '');
+  // Use Tambo component state for AI-updatable fields
+  const [title, setTitle] = useTamboComponentState('title', initialTitle || 'Checklist', initialTitle);
+  const [items, setItems] = useTamboComponentState<TaskItem[]>('items', initialItems || [], initialItems);
+  const [dueDate, setDueDate] = useTamboComponentState('dueDate', initialDueDate || '', initialDueDate);
+  // Local state for new item input (not AI-controlled)
   const [newItemText, setNewItemText] = useState('');
 
   const actions: Action[] = [
@@ -65,6 +69,7 @@ export function ChecklistToTasks({
   };
 
   const handleAction = (actionId: string) => {
+    if (!onAction) return;
     if (actionId === 'tasks:create') {
       onAction(actionId, { title, items, dueDate });
     } else {
