@@ -202,6 +202,9 @@ export async function geocodeAddress(
   url.searchParams.set('limit', '1');
 
   try {
+    if (abortSignal?.aborted) {
+      throw new Error('Geocoding request cancelled');
+    }
     await reserveExternalSlot('geocode');
     if (abortSignal?.aborted) {
       throw new Error('Geocoding request cancelled');
@@ -301,6 +304,9 @@ export async function getRoute(
   url.searchParams.set('geometries', 'geojson');
 
   try {
+    if (abortSignal?.aborted) {
+      throw new Error('Routing request cancelled');
+    }
     await reserveExternalSlot('route');
     if (abortSignal?.aborted) {
       throw new Error('Routing request cancelled');

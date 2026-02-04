@@ -84,7 +84,17 @@ function parseEventDateTime(date?: string, time?: string): Date | null {
       minute <= 59
     ) {
       const dt = new Date(year, month - 1, day, hour, minute, 0, 0);
-      return Number.isNaN(dt.getTime()) ? null : dt;
+      if (Number.isNaN(dt.getTime())) return null;
+      if (
+        dt.getFullYear() !== year ||
+        dt.getMonth() !== month - 1 ||
+        dt.getDate() !== day ||
+        dt.getHours() !== hour ||
+        dt.getMinutes() !== minute
+      ) {
+        return null;
+      }
+      return dt;
     }
   }
 
