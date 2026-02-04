@@ -12,3 +12,6 @@ export type { NoteToFlashcardsProps } from './NoteToFlashcards';
 
 export { GenericContent } from './GenericContent';
 export type { GenericContentProps } from './GenericContent';
+
+export { JourneyPlanner } from './JourneyPlanner';
+export type { JourneyPlannerProps } from './JourneyPlanner';

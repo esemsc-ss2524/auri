@@ -8,6 +8,7 @@ import { ChecklistToTasks } from '../components/domain/ChecklistToTasks';
 import { ReceiptToExpense } from '../components/domain/ReceiptToExpense';
 import { NoteToFlashcards } from '../components/domain/NoteToFlashcards';
 import { GenericContent } from '../components/domain/GenericContent';
+import { JourneyPlanner } from '../components/domain/JourneyPlanner';
 
 // Component schemas using Zod
 export const eventSchema = z.object({
@@ -58,6 +59,17 @@ export const genericSchema = z.object({
   extractedText: z.string().optional().describe('Text extracted from image'),
   summary: z.string().optional().describe('Content summary'),
   suggestedActions: z.array(z.string()).optional(),
+});
+
+export const journeySchema = z.object({
+  destination: z.string().describe('Destination address or place name'),
+  destinationCoords: z.object({
+    lat: z.number(),
+    lng: z.number(),
+  }).optional().describe('Optional coordinates for destination'),
+  eventTitle: z.string().optional().describe('Optional event title'),
+  eventDate: z.string().optional().describe('Optional event date'),
+  eventTime: z.string().optional().describe('Optional event time'),
 });
 
 /**
@@ -156,6 +168,12 @@ export const tamboComponents: TamboComponent[] = [
     description: 'Generates flashcards from study notes, diagrams, or educational content. Use when the user has a screenshot of study materials, lecture notes, or educational content. Can add, edit, or remove cards.',
     component: NoteToFlashcards,
     propsSchema: flashcardsSchema,
+  },
+  {
+    name: 'JourneyPlanner',
+    description: 'Plans a journey to a destination, with travel mode selection and travel-time-to-calendar support. Use when the user asks for directions, to plan a trip, or to figure out how to get somewhere.',
+    component: JourneyPlanner,
+    propsSchema: journeySchema,
   },
   {
     name: 'GenericContent',

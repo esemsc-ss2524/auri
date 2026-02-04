@@ -32,6 +32,7 @@ export interface Action {
 export interface IPCResponse<T = unknown> {
   success: boolean;
   data?: T;
+  message?: string;
   error?: string;
 }
 
@@ -68,6 +69,52 @@ export interface WindowAPI {
   onInit: (callback: (info: WindowInfo) => void) => () => void;
 }
 
+// Maps / journey planning
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface GeocodeResult {
+  lat: number;
+  lng: number;
+  displayName: string;
+}
+
+export interface RouteResult {
+  distanceMeters: number;
+  durationSeconds: number;
+  profileUsed: 'driving' | 'walking';
+  geometry: {
+    type: 'LineString';
+    coordinates: Array<[number, number]>; // [lng, lat]
+  };
+}
+
+export type RouteMode = 'driving' | 'transit' | 'walking';
+
+export interface MapsAPI {
+  /**
+   * Optional key used to correlate and cancel in-flight geocoding requests.
+   * If a new geocode request is made with the same `requestKey`, the previous one is aborted.
+   */
+  geocode: (
+    query: string,
+    options?: { requestKey?: string }
+  ) => Promise<IPCResponse<GeocodeResult | null>>;
+
+  /**
+   * Optional key used to correlate and cancel in-flight requests.
+   * If a new route request is made with the same `requestKey`, the previous one is aborted.
+   */
+  route: (params: {
+    origin: LatLng;
+    destination: LatLng;
+    mode: RouteMode;
+    requestKey?: string;
+  }) => Promise<IPCResponse<RouteResult>>;
+}
+
 // Shared state management API
 export interface StateAPI {
   get: () => Promise<Record<string, unknown>>;
@@ -85,6 +132,7 @@ export interface AuriAPI {
   getVersion: () => Promise<string>;
   window: WindowAPI;
   state: StateAPI;
+  maps?: MapsAPI;
 }
 
 // Extend Window interface for TypeScript

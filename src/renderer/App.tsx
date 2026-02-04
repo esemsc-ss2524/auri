@@ -11,6 +11,7 @@ import {
   InteractableGeneric,
 } from './tambo/registry';
 import { TamboRenderer } from './components/TamboRenderer';
+import { MapWindow } from './windows/MapWindow';
 
 // Tambo API key from environment (injected via preload or vite env)
 const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_TAMBO_API_KEY || '';
@@ -18,6 +19,8 @@ const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_
 // Check if Tambo is configured
 const TAMBO_ENABLED = Boolean(TAMBO_API_KEY);
 console.log('Tambo enabled:', TAMBO_ENABLED);
+
+const EMPTY_CONTEXT_HELPERS: ContextHelpers = {};
 
 /**
  * Minimized chat input for refinements
@@ -167,7 +170,7 @@ function InteractableContent({
   }
 }
 
-export function App() {
+function OverlayApp() {
   const [screenshot, setScreenshot] = useState<ScreenshotData | null>(null);
   const [status, setStatus] = useState<OverlayStatus>('loading');
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
@@ -227,6 +230,30 @@ export function App() {
   const handleAction = async (actionId: string, payload?: unknown) => {
     if (!window.auriAPI) return;
 
+    if (actionId === 'journey:plan') {
+      const data = payload as { destination?: string; eventTitle?: string; eventDate?: string; eventTime?: string } | undefined;
+      let destination = data?.destination;
+      const analysisLocation = (analysis?.props as { location?: unknown } | undefined)?.location;
+      if (!destination && typeof analysisLocation === 'string') {
+        destination = analysisLocation;
+      }
+
+      destination = destination || '';
+      if (!destination.trim()) {
+        setError('Missing destination');
+        setStatus('error');
+        return;
+      }
+
+      await window.auriAPI.window.spawn('map', {
+        destination,
+        eventTitle: data?.eventTitle,
+        eventDate: data?.eventDate,
+        eventTime: data?.eventTime,
+      });
+      return;
+    }
+
     if (actionId === 'dismiss') {
       handleClose();
       return;
@@ -241,7 +268,7 @@ export function App() {
 
       if (result.success) {
         setStatus('success');
-        const message = (result.data as { message?: string })?.message || 'Action completed!';
+        const message = result.message || (result.data as { message?: string })?.message || 'Action completed!';
         setActionMessage(message);
 
         // Auto-close after success
@@ -261,7 +288,7 @@ export function App() {
 
   // Create context helpers to pass Gemini analysis to Tambo
   const contextHelpers = useMemo<ContextHelpers>(() => {
-    if (!analysis) return {};
+    if (!analysis) return EMPTY_CONTEXT_HELPERS;
 
     return {
       geminiAnalysis: () => ({
@@ -413,4 +440,28 @@ export function App() {
       </footer>
     </div>
   );
+}
+
+function useHash() {
+  const getHash = () => (typeof window !== 'undefined' ? window.location.hash : '');
+  const [hash, setHash] = useState(getHash);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onChange = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', onChange);
+    return () => window.removeEventListener('hashchange', onChange);
+  }, []);
+
+  return hash;
+}
+
+export function App() {
+  const hash = useHash();
+
+  if (hash.startsWith('#/map')) {
+    return <MapWindow />;
+  }
+
+  return <OverlayApp />;
 }

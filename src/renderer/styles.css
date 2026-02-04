@@ -1660,3 +1660,93 @@ button:focus-visible {
 .toggle-chat:hover {
   color: var(--color-text);
 }
+
+/* Journey planner */
+.journey-planner .component-body {
+  gap: 12px;
+}
+
+.journey-map {
+  height: 220px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.map-embed {
+  width: 100%;
+  height: 100%;
+}
+
+.journey-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journey-label {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.journey-origin-row {
+  display: flex;
+  gap: 8px;
+}
+
+.journey-origin-row input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.journey-modes {
+  display: flex;
+  gap: 8px;
+}
+
+.journey-modes .btn {
+  padding: 8px 10px;
+}
+
+.journey-modes .btn.active {
+  background: rgba(99, 102, 241, 0.12);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+}
+
+.journey-details {
+  background: var(--color-bg-secondary);
+  padding: 10px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.journey-error {
+  color: var(--color-error);
+  font-size: 12px;
+}
+
+.journey-toast {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  font-size: 12px;
+}
+
+.journey-toast.success {
+  border-color: rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.journey-toast.error {
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.08);
+}

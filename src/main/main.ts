@@ -4,6 +4,7 @@ import { createScreenshotWatcher, type ScreenshotWatcher } from './watcher';
 import { WindowManager } from './windowManager';
 import { getLLMService, type AnalysisResult } from './services/llm';
 import { executeAction } from './services/actions';
+import { geocodeAddress, getRoute, normalizeRequestKey, validateRouteParams } from './services/maps';
 
 // Remove the application menu (File, Edit, View, etc.)
 Menu.setApplicationMenu(null);
@@ -97,6 +98,65 @@ const setupIPC = (): void => {
       message: result.message,
     };
   });
+
+  // Maps APIs
+  ipcMain.handle('maps:geocode', async (_event, input: unknown): Promise<{ success: boolean; data?: unknown; error?: string }> => {
+    try {
+      const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+        try {
+          const proto = Object.getPrototypeOf(value);
+          return proto === Object.prototype || proto === null;
+        } catch {
+          return false;
+        }
+      };
+
+      const obj = isPlainObject(input) ? input : undefined;
+      const query = typeof input === 'string' ? input : obj?.query;
+      const requestKey = normalizeRequestKey(obj?.requestKey);
+
+      if (typeof query !== 'string') {
+        return { success: false, error: 'Query must be a string' };
+      }
+
+      const trimmed = query.trim();
+      if (!trimmed) {
+        return { success: true, data: null };
+      }
+
+      const result = await geocodeAddress(trimmed, {
+        requestKey,
+      });
+      return { success: true, data: result };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error during geocoding',
+      };
+    }
+  });
+
+  ipcMain.handle(
+    'maps:route',
+    async (_event, params: unknown): Promise<{ success: boolean; data?: unknown; error?: string }> => {
+      try {
+        const validated = validateRouteParams(params);
+        if (!validated.ok) {
+          return { success: false, error: validated.error };
+        }
+
+        const { origin, destination, mode, requestKey } = validated;
+        const result = await getRoute(origin, destination, mode, { requestKey });
+        return { success: true, data: result };
+      } catch (error) {
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : 'Unknown error during routing',
+        };
+      }
+    }
+  );
 };
 
 // This method will be called when Electron has finished initialization
@@ -107,6 +167,10 @@ app.whenReady().then(() => {
     console.warn('   Set it with: export GEMINI_API_KEY=your-api-key');
   } else {
     console.log('✓ Gemini API key configured');
+  }
+
+  if (typeof globalThis.fetch !== 'function') {
+    console.warn('Global fetch is not available - maps features may not work in this runtime');
   }
 
   setupIPC();
