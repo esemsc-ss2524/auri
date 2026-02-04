@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { TamboProvider, useTamboThreadInput, useTamboThread } from '@tambo-ai/react';
 import type { ContextHelpers } from '@tambo-ai/react';
-import type { ScreenshotData, OverlayStatus, AnalysisResult } from '../shared/types';
+import type { ScreenshotData, OverlayStatus, AnalysisResult, TamboLocalStatus } from '../shared/types';
 import {
   tamboComponents,
   InteractableEvent,
@@ -11,13 +11,14 @@ import {
   InteractableGeneric,
 } from './tambo/registry';
 import { TamboRenderer } from './components/TamboRenderer';
+import { TamboDebugPanel } from './components/TamboDebugPanel';
 
 // Tambo API key from environment (injected via preload or vite env)
-const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_TAMBO_API_KEY || '';
+const TAMBO_CLOUD_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_TAMBO_API_KEY || '';
 
-// Check if Tambo is configured
-const TAMBO_ENABLED = Boolean(TAMBO_API_KEY);
-console.log('Tambo enabled:', TAMBO_ENABLED);
+// Check if cloud Tambo is configured
+const TAMBO_CLOUD_ENABLED = Boolean(TAMBO_CLOUD_API_KEY);
+console.log('Tambo cloud enabled:', TAMBO_CLOUD_ENABLED);
 
 /**
  * Minimized chat input for refinements
@@ -173,6 +174,46 @@ export function App() {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [debugPanelOpen, setDebugPanelOpen] = useState(false);
+  const [tamboLocalStatus, setTamboLocalStatus] = useState<TamboLocalStatus>({
+    running: false,
+    ready: false,
+    apiUrl: null,
+    error: null,
+  });
+  const [isLocalTamboEnabled, setIsLocalTamboEnabled] = useState(false);
+
+  // Check if local Tambo is enabled and get status
+  useEffect(() => {
+    if (!window.auriAPI?.tambo) return;
+
+    // Check if local Tambo is enabled
+    window.auriAPI.tambo.isLocalEnabled().then((enabled) => {
+      setIsLocalTamboEnabled(enabled);
+      console.log('Local Tambo enabled:', enabled);
+    });
+
+    // Get initial status
+    window.auriAPI.tambo.getStatus().then(setTamboLocalStatus);
+
+    // Subscribe to status changes
+    const unsubStatus = window.auriAPI.tambo.onStatusChange((newStatus) => {
+      setTamboLocalStatus(newStatus);
+    });
+
+    return () => {
+      unsubStatus();
+    };
+  }, []);
+
+  // Determine which Tambo to use (local takes precedence if ready)
+  const tamboEnabled = isLocalTamboEnabled ? tamboLocalStatus.ready : TAMBO_CLOUD_ENABLED;
+  const tamboApiKey = isLocalTamboEnabled && tamboLocalStatus.ready
+    ? 'local' // Local Tambo uses a special key
+    : TAMBO_CLOUD_API_KEY;
+  const tamboBaseUrl = isLocalTamboEnabled && tamboLocalStatus.ready
+    ? tamboLocalStatus.apiUrl || undefined
+    : undefined;
 
   useEffect(() => {
     console.log('App mounted, checking for auriAPI...');
@@ -364,14 +405,15 @@ export function App() {
     );
   }
 
-  // Render with Tambo when API key is available
+  // Render with Tambo when available (local or cloud)
   // Layout: Horizontal - component on left, chat on right
-  if (TAMBO_ENABLED) {
+  if (tamboEnabled) {
     return (
       <TamboProvider
-        apiKey={TAMBO_API_KEY}
+        apiKey={tamboApiKey}
         components={tamboComponents}
         contextHelpers={contextHelpers}
+        {...(tamboBaseUrl && { baseUrl: tamboBaseUrl })}
       >
         <div className="overlay-container horizontal-layout">
           <Header />
@@ -390,8 +432,17 @@ export function App() {
           </div>
 
           <footer className="overlay-footer">
-            <span className="hint">Chat to refine • Esc to close</span>
+            <span className="hint">
+              {isLocalTamboEnabled ? '🔧 Local Tambo • ' : ''}
+              Chat to refine • Esc to close
+            </span>
           </footer>
+
+          {/* Debug panel for local Tambo */}
+          <TamboDebugPanel
+            isOpen={debugPanelOpen}
+            onToggle={() => setDebugPanelOpen(!debugPanelOpen)}
+          />
         </div>
       </TamboProvider>
     );
@@ -409,8 +460,17 @@ export function App() {
         />
       </main>
       <footer className="overlay-footer">
-        <span className="hint">Press Esc to close</span>
+        <span className="hint">
+          {isLocalTamboEnabled && !tamboLocalStatus.ready ? '⏳ Waiting for local Tambo... • ' : ''}
+          Press Esc to close
+        </span>
       </footer>
+
+      {/* Debug panel for local Tambo */}
+      <TamboDebugPanel
+        isOpen={debugPanelOpen}
+        onToggle={() => setDebugPanelOpen(!debugPanelOpen)}
+      />
     </div>
   );
 }
