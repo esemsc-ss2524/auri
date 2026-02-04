@@ -19,32 +19,35 @@ let routeGate: Promise<void> = Promise.resolve();
 async function reserveExternalSlot(kind: 'geocode' | 'route'): Promise<void> {
   const minInterval = kind === 'geocode' ? MIN_GEOCODE_INTERVAL_MS : MIN_ROUTE_INTERVAL_MS;
 
-  let nextAt = kind === 'geocode' ? geocodeNextAt : routeNextAt;
-  let gate = kind === 'geocode' ? geocodeGate : routeGate;
+  const prev = kind === 'geocode' ? geocodeGate : routeGate;
+  const getNextAt = () => (kind === 'geocode' ? geocodeNextAt : routeNextAt);
+  const setNextAt = (value: number) => {
+    if (kind === 'geocode') geocodeNextAt = value;
+    else routeNextAt = value;
+  };
+  const setGate = (value: Promise<void>) => {
+    if (kind === 'geocode') geocodeGate = value;
+    else routeGate = value;
+  };
 
   let release!: () => void;
   const next = new Promise<void>((r) => {
     release = r;
   });
 
-  const prev = gate;
-  gate = prev.then(() => next);
-
-  if (kind === 'geocode') geocodeGate = gate;
-  else routeGate = gate;
+  const chained = prev.then(() => next);
+  setGate(chained);
 
   await prev;
 
-  const waitMs = Math.max(0, nextAt - Date.now());
+  const waitMs = Math.max(0, getNextAt() - Date.now());
   if (waitMs > 0) {
     await new Promise<void>((r) => {
       setTimeout(r, waitMs);
     });
   }
 
-  nextAt = Date.now() + minInterval;
-  if (kind === 'geocode') geocodeNextAt = nextAt;
-  else routeNextAt = nextAt;
+  setNextAt(Date.now() + minInterval);
 
   release();
 }
