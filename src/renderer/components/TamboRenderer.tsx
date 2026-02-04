@@ -3,7 +3,7 @@ import { tamboComponents, getComponentForType } from '../tambo/registry';
 import type { AnalysisResult } from '../../shared/types';
 
 function isStandardSchema(schema: unknown): schema is StandardSchemaV1<unknown, unknown> {
-  return Boolean(schema) && typeof schema === 'object' && '~standard' in schema;
+  return typeof schema === 'object' && schema !== null && '~standard' in schema;
 }
 
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
@@ -54,10 +54,10 @@ export function TamboRenderer({ analysis, onAction }: TamboRendererProps) {
         const result = standard.validate(analysis.props);
 
         if (!isPromiseLike(result)) {
-          if (result.issues && result.issues.length > 0) {
-            console.warn(`Props validation failed for ${componentName}:`, result.issues);
-          } else {
+          if ('value' in result) {
             props = result.value as Record<string, unknown>;
+          } else {
+            console.warn(`Props validation failed for ${componentName}:`, result.issues);
           }
         }
       } catch (error) {
