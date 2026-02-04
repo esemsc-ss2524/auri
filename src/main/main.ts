@@ -4,6 +4,7 @@ import { createScreenshotWatcher, type ScreenshotWatcher } from './watcher';
 import { WindowManager } from './windowManager';
 import { getLLMService, type AnalysisResult } from './services/llm';
 import { executeAction } from './services/actions';
+import { geocodeAddress, getRoute } from './services/maps';
 
 // Remove the application menu (File, Edit, View, etc.)
 Menu.setApplicationMenu(null);
@@ -97,6 +98,34 @@ const setupIPC = (): void => {
       message: result.message,
     };
   });
+
+  // Maps APIs
+  ipcMain.handle('maps:geocode', async (_event, query: string): Promise<{ success: boolean; data?: unknown; error?: string }> => {
+    try {
+      const result = await geocodeAddress(query);
+      return { success: true, data: result };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error during geocoding',
+      };
+    }
+  });
+
+  ipcMain.handle(
+    'maps:route',
+    async (_event, params: { origin: { lat: number; lng: number }; destination: { lat: number; lng: number }; mode: 'driving' | 'transit' | 'walking' }): Promise<{ success: boolean; data?: unknown; error?: string }> => {
+      try {
+        const result = await getRoute(params.origin, params.destination, params.mode);
+        return { success: true, data: result };
+      } catch (error) {
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : 'Unknown error during routing',
+        };
+      }
+    }
+  );
 };
 
 // This method will be called when Electron has finished initialization

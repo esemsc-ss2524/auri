@@ -1,0 +1,383 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useTamboComponentState } from '@tambo-ai/react';
+import { ActionBar, MapEmbed } from '../shared';
+import type { Action, LatLng, RouteResult } from '../../../shared/types';
+
+type TravelMode = 'driving' | 'transit' | 'walking';
+
+export interface JourneyPlannerProps {
+  destination: string;
+  destinationCoords?: LatLng;
+  eventTitle?: string;
+  eventDate?: string;
+  eventTime?: string;
+  onAction?: (actionId: string, payload?: unknown) => void;
+}
+
+function parseLatLng(value: string): LatLng | null {
+  const match = value.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (!match) return null;
+  const lat = Number(match[1]);
+  const lng = Number(match[2]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return { lat, lng };
+}
+
+function formatDuration(seconds: number): string {
+  const totalMinutes = Math.round(seconds / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours <= 0) return `${minutes} min`;
+  if (minutes === 0) return `${hours} hr`;
+  return `${hours} hr ${minutes} min`;
+}
+
+function formatDistance(meters: number): string {
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  const km = meters / 1000;
+  return `${km.toFixed(km >= 10 ? 0 : 1)} km`;
+}
+
+function formatDateForCalendar(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatTimeForCalendar(date: Date): string {
+  const h = String(date.getHours()).padStart(2, '0');
+  const m = String(date.getMinutes()).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+function parseEventDateTime(date?: string, time?: string): Date | null {
+  const d = date?.trim();
+  const t = time?.trim();
+  if (!d) return null;
+
+  const combined = t ? `${d} ${t}` : d;
+  const parsed = new Date(combined);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed;
+}
+
+/**
+* Journey planning component.
+*
+* - Geocodes destination and origin (if needed)
+* - Fetches a route
+* - Visualizes the route on a map
+* - Can create a calendar entry for travel time
+*/
+export function JourneyPlanner({
+  destination,
+  destinationCoords,
+  eventTitle,
+  eventDate,
+  eventTime,
+  onAction,
+}: JourneyPlannerProps) {
+  const [origin = '', setOrigin] = useTamboComponentState<string>('origin', '', '');
+  const [travelMode = 'transit', setTravelMode] = useTamboComponentState<TravelMode>('travelMode', 'transit', 'transit');
+
+  const [resolvedDestination, setResolvedDestination] = useState<LatLng | null>(destinationCoords ?? null);
+  const [resolvedOrigin, setResolvedOrigin] = useState<LatLng | null>(null);
+  const [route, setRoute] = useState<RouteResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isLoadingRoute, setIsLoadingRoute] = useState(false);
+
+  // Resolve destination coords.
+  useEffect(() => {
+    let cancelled = false;
+    setError(null);
+
+    if (destinationCoords) {
+      setResolvedDestination(destinationCoords);
+      return;
+    }
+
+    const query = destination.trim();
+    if (!query || !window.auriAPI?.maps) {
+      setResolvedDestination(null);
+      return;
+    }
+
+    (async () => {
+      const result = await window.auriAPI.maps.geocode(query);
+      if (cancelled) return;
+
+      if (!result.success) {
+        setError(result.error || 'Failed to geocode destination');
+        setResolvedDestination(null);
+        return;
+      }
+
+      const coords = result.data;
+      if (!coords) {
+        setError('Destination not found');
+        setResolvedDestination(null);
+        return;
+      }
+
+      setResolvedDestination({ lat: coords.lat, lng: coords.lng });
+    })().catch((e) => {
+      if (!cancelled) {
+        setError(e instanceof Error ? e.message : 'Failed to geocode destination');
+        setResolvedDestination(null);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [destination, destinationCoords]);
+
+  // Resolve origin coords.
+  useEffect(() => {
+    let cancelled = false;
+    setError(null);
+
+    const value = origin.trim();
+    if (!value || !window.auriAPI?.maps) {
+      setResolvedOrigin(null);
+      return;
+    }
+
+    const asCoords = parseLatLng(value);
+    if (asCoords) {
+      setResolvedOrigin(asCoords);
+      return;
+    }
+
+    (async () => {
+      const result = await window.auriAPI.maps.geocode(value);
+      if (cancelled) return;
+
+      if (!result.success) {
+        setError(result.error || 'Failed to geocode origin');
+        setResolvedOrigin(null);
+        return;
+      }
+
+      const coords = result.data;
+      if (!coords) {
+        setError('Origin not found');
+        setResolvedOrigin(null);
+        return;
+      }
+
+      setResolvedOrigin({ lat: coords.lat, lng: coords.lng });
+    })().catch((e) => {
+      if (!cancelled) {
+        setError(e instanceof Error ? e.message : 'Failed to geocode origin');
+        setResolvedOrigin(null);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [origin]);
+
+  // Fetch route when origin/destination/mode changes.
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!resolvedOrigin || !resolvedDestination || !window.auriAPI?.maps) {
+      setRoute(null);
+      return;
+    }
+
+    setIsLoadingRoute(true);
+    setError(null);
+
+    (async () => {
+      const result = await window.auriAPI.maps.route({
+        origin: resolvedOrigin,
+        destination: resolvedDestination,
+        mode: travelMode,
+      });
+
+      if (cancelled) return;
+
+      if (!result.success || !result.data) {
+        setError(result.error || 'Failed to calculate route');
+        setRoute(null);
+        return;
+      }
+
+      setRoute(result.data);
+    })().catch((e) => {
+      if (!cancelled) {
+        setError(e instanceof Error ? e.message : 'Failed to calculate route');
+        setRoute(null);
+      }
+    }).finally(() => {
+      if (!cancelled) setIsLoadingRoute(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedDestination, resolvedOrigin, travelMode]);
+
+  const routeLine = useMemo(() => {
+    if (!route?.geometry?.coordinates) return undefined;
+    return route.geometry.coordinates.map(([lng, lat]) => ({ lat, lng }));
+  }, [route]);
+
+  const departBy = useMemo(() => {
+    if (!route) return null;
+    const eventDT = parseEventDateTime(eventDate, eventTime);
+    if (!eventDT) return null;
+    return new Date(eventDT.getTime() - route.durationSeconds * 1000);
+  }, [eventDate, eventTime, route]);
+
+  const actions: Action[] = [
+    { id: 'calendar:create', label: 'Add Travel to Calendar', type: 'primary' },
+    { id: 'maps:open', label: 'Open in Maps', type: 'secondary' },
+  ];
+
+  const handleUseCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setError('Geolocation is not available');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setOrigin(`${pos.coords.latitude},${pos.coords.longitude}`);
+      },
+      (err) => {
+        setError(err.message || 'Failed to get current location');
+      },
+      { enableHighAccuracy: false, timeout: 8000 }
+    );
+  };
+
+  const handleAction = (actionId: string) => {
+    if (!onAction) return;
+
+    if (actionId === 'calendar:create') {
+      const start = departBy || parseEventDateTime(eventDate, eventTime) || new Date();
+      const title = `Travel to ${eventTitle || destination}`;
+      const descriptionParts: string[] = [];
+
+      if (route) {
+        descriptionParts.push(`${formatDuration(route.durationSeconds)} via ${travelMode}`);
+        descriptionParts.push(formatDistance(route.distanceMeters));
+      }
+
+      if (origin.trim()) {
+        descriptionParts.push(`From: ${origin.trim()}`);
+      }
+
+      onAction('calendar:create', {
+        title,
+        date: formatDateForCalendar(start),
+        time: formatTimeForCalendar(start),
+        location: destination,
+        description: descriptionParts.join('\n'),
+      });
+      return;
+    }
+
+    if (actionId === 'maps:open') {
+      onAction('maps:open', {
+        destination,
+        origin: origin.trim() || undefined,
+        mode: travelMode,
+      });
+      return;
+    }
+
+    onAction(actionId);
+  };
+
+  return (
+    <div className="domain-component journey-planner">
+      <header className="component-header">
+        <div className="type-info">
+          <h2>Journey Planner</h2>
+          <span className="hint">To: {destination}</span>
+        </div>
+      </header>
+
+      <div className="component-body">
+        <div className="journey-map">
+          <MapEmbed
+            destination={resolvedDestination ?? undefined}
+            origin={resolvedOrigin ?? undefined}
+            route={routeLine}
+          />
+        </div>
+
+        <div className="journey-form">
+          <label className="journey-label">From</label>
+          <div className="journey-origin-row">
+            <input
+              type="text"
+              value={origin}
+              onChange={(e) => setOrigin(e.target.value)}
+              placeholder="Enter a starting location"
+            />
+            <button type="button" className="btn btn-secondary" onClick={handleUseCurrentLocation}>
+              Current
+            </button>
+          </div>
+
+          <label className="journey-label">Mode</label>
+          <div className="journey-modes">
+            <button
+              type="button"
+              className={`btn btn-secondary ${travelMode === 'driving' ? 'active' : ''}`}
+              onClick={() => setTravelMode('driving')}
+            >
+              Drive
+            </button>
+            <button
+              type="button"
+              className={`btn btn-secondary ${travelMode === 'transit' ? 'active' : ''}`}
+              onClick={() => setTravelMode('transit')}
+            >
+              Transit
+            </button>
+            <button
+              type="button"
+              className={`btn btn-secondary ${travelMode === 'walking' ? 'active' : ''}`}
+              onClick={() => setTravelMode('walking')}
+            >
+              Walk
+            </button>
+          </div>
+
+          {error && (
+            <div className="journey-error">
+              {error}
+            </div>
+          )}
+
+          {route && (
+            <div className="journey-details">
+              <div><strong>Duration:</strong> {formatDuration(route.durationSeconds)}</div>
+              <div><strong>Distance:</strong> {formatDistance(route.distanceMeters)}</div>
+              {departBy && (
+                <div><strong>Leave by:</strong> {departBy.toLocaleString()}</div>
+              )}
+            </div>
+          )}
+
+          {!route && resolvedOrigin && resolvedDestination && isLoadingRoute && (
+            <div className="journey-details">
+              <div>Calculating route...</div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <ActionBar actions={actions} onAction={handleAction} loading={isLoadingRoute} disabled={!destination.trim()} />
+    </div>
+  );
+}

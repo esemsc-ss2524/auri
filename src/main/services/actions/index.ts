@@ -3,12 +3,14 @@ import { createCalendarEvent, type CalendarEventPayload } from './calendar';
 import { createTasks, type TasksPayload } from './tasks';
 import { logExpense, type ExpensePayload } from './expense';
 import { exportFlashcards, type FlashcardsPayload } from './flashcards';
+import { openInMaps } from '../maps';
 
 export type ActionType =
   | 'calendar:create'
   | 'tasks:create'
   | 'expense:log'
   | 'flashcards:export'
+  | 'maps:open'
   | 'copy'
   | 'search'
   | 'dismiss';
@@ -57,6 +59,20 @@ export async function executeAction(type: string, payload: unknown): Promise<Act
         const query = encodeURIComponent(text);
         await shell.openExternal(`https://www.google.com/search?q=${query}`);
         return { success: true, message: 'Opening search results...' };
+      }
+
+      case 'maps:open': {
+        const payloadObj = payload as { destination?: string; origin?: string; mode?: 'driving' | 'transit' | 'walking' };
+        if (!payloadObj?.destination) {
+          return { success: false, error: 'Missing destination for maps' };
+        }
+
+        await openInMaps({
+          destination: payloadObj.destination,
+          origin: payloadObj.origin,
+          mode: payloadObj.mode,
+        });
+        return { success: true, message: 'Opening directions...' };
       }
 
       case 'dismiss': {

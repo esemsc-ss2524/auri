@@ -27,8 +27,8 @@ export function NoteToFlashcards({
   onAction,
 }: NoteToFlashcardsProps) {
   // Use Tambo component state for AI-updatable fields
-  const [topic, setTopic] = useTamboComponentState('topic', initialTopic || 'Study Notes', initialTopic);
-  const [cards, setCards] = useTamboComponentState<Flashcard[]>('cards', initialCards || [], initialCards);
+  const [topic = initialTopic || 'Study Notes', setTopic] = useTamboComponentState<string>('topic', initialTopic || 'Study Notes', initialTopic || 'Study Notes');
+  const [cards = initialCards || [], setCards] = useTamboComponentState<Flashcard[]>('cards', initialCards || [], initialCards || []);
   // Local state for navigation (not AI-controlled)
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);

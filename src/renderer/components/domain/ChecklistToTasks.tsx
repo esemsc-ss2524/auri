@@ -27,9 +27,9 @@ export function ChecklistToTasks({
   onAction,
 }: ChecklistToTasksProps) {
   // Use Tambo component state for AI-updatable fields
-  const [title, setTitle] = useTamboComponentState('title', initialTitle || 'Checklist', initialTitle);
-  const [items, setItems] = useTamboComponentState<TaskItem[]>('items', initialItems || [], initialItems);
-  const [dueDate, setDueDate] = useTamboComponentState('dueDate', initialDueDate || '', initialDueDate);
+  const [title = initialTitle || 'Checklist', setTitle] = useTamboComponentState<string>('title', initialTitle || 'Checklist', initialTitle || 'Checklist');
+  const [items = initialItems || [], setItems] = useTamboComponentState<TaskItem[]>('items', initialItems || [], initialItems || []);
+  const [dueDate = initialDueDate || '', setDueDate] = useTamboComponentState<string>('dueDate', initialDueDate || '', initialDueDate || '');
   // Local state for new item input (not AI-controlled)
   const [newItemText, setNewItemText] = useState('');
 

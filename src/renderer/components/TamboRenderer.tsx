@@ -34,16 +34,18 @@ export function TamboRenderer({ analysis, onAction }: TamboRendererProps) {
     return <div className="error">Component not found: {componentName}</div>;
   }
 
-  // Validate props against schema
-  const validation = registration.propsSchema.safeParse(analysis.props);
-
-  if (!validation.success) {
-    console.warn(`Props validation failed for ${componentName}:`, validation.error.issues);
-    // Still render with original props, let component handle defaults
-  }
-
   const Component = registration.component;
-  const props = validation.success ? validation.data : analysis.props;
+  let props: Record<string, unknown> = analysis.props;
+
+  const schema = registration.propsSchema;
+  if (schema && typeof (schema as { safeParse?: unknown }).safeParse === 'function') {
+    const validation = (schema as { safeParse: (value: unknown) => { success: boolean; data?: unknown; error?: unknown } }).safeParse(analysis.props);
+    if (!validation.success) {
+      console.warn(`Props validation failed for ${componentName}`);
+    } else {
+      props = (validation.data ?? analysis.props) as Record<string, unknown>;
+    }
+  }
 
   return (
     <Component

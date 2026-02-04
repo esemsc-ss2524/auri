@@ -11,6 +11,7 @@ import {
   InteractableGeneric,
 } from './tambo/registry';
 import { TamboRenderer } from './components/TamboRenderer';
+import { MapWindow } from './windows/MapWindow';
 
 // Tambo API key from environment (injected via preload or vite env)
 const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_TAMBO_API_KEY || '';
@@ -167,7 +168,7 @@ function InteractableContent({
   }
 }
 
-export function App() {
+function OverlayApp() {
   const [screenshot, setScreenshot] = useState<ScreenshotData | null>(null);
   const [status, setStatus] = useState<OverlayStatus>('loading');
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
@@ -227,6 +228,24 @@ export function App() {
   const handleAction = async (actionId: string, payload?: unknown) => {
     if (!window.auriAPI) return;
 
+    if (actionId === 'journey:plan') {
+      const data = payload as { destination?: string; eventTitle?: string; eventDate?: string; eventTime?: string } | undefined;
+      const destination = data?.destination || (analysis?.props.location as string | undefined) || '';
+      if (!destination.trim()) {
+        setError('Missing destination');
+        setStatus('error');
+        return;
+      }
+
+      await window.auriAPI.window.spawn('map', {
+        destination,
+        eventTitle: data?.eventTitle,
+        eventDate: data?.eventDate,
+        eventTime: data?.eventTime,
+      });
+      return;
+    }
+
     if (actionId === 'dismiss') {
       handleClose();
       return;
@@ -261,7 +280,7 @@ export function App() {
 
   // Create context helpers to pass Gemini analysis to Tambo
   const contextHelpers = useMemo<ContextHelpers>(() => {
-    if (!analysis) return {};
+    if (!analysis) return {} as ContextHelpers;
 
     return {
       geminiAnalysis: () => ({
@@ -413,4 +432,14 @@ export function App() {
       </footer>
     </div>
   );
+}
+
+export function App() {
+  const hash = window.location.hash;
+
+  if (hash.startsWith('#/map')) {
+    return <MapWindow />;
+  }
+
+  return <OverlayApp />;
 }

@@ -116,6 +116,21 @@ const auriAPI: AuriAPI = {
       };
     },
   },
+
+  // Maps / journey planning
+  maps: {
+    geocode: (query: string): Promise<IPCResponse<{ lat: number; lng: number; displayName: string } | null>> => {
+      return ipcRenderer.invoke('maps:geocode', query);
+    },
+
+    route: (params: {
+      origin: { lat: number; lng: number };
+      destination: { lat: number; lng: number };
+      mode: 'driving' | 'transit' | 'walking';
+    }): Promise<IPCResponse<{ distanceMeters: number; durationSeconds: number; geometry: { type: 'LineString'; coordinates: Array<[number, number]> } }>> => {
+      return ipcRenderer.invoke('maps:route', params);
+    },
+  },
 };
 
 // Expose the API to the renderer process

@@ -45,12 +45,12 @@ export function ReceiptToExpense({
   onAction,
 }: ReceiptToExpenseProps) {
   // Use Tambo component state for AI-updatable fields
-  const [merchant, setMerchant] = useTamboComponentState('merchant', initialMerchant, initialMerchant);
-  const [total, setTotal] = useTamboComponentState('total', initialTotal.toString(), initialTotal.toString());
-  const [currency] = useTamboComponentState('currency', initialCurrency, initialCurrency);
-  const [date, setDate] = useTamboComponentState('date', initialDate || '', initialDate);
-  const [items] = useTamboComponentState<ReceiptItem[]>('items', initialItems || [], initialItems);
-  const [category, setCategory] = useTamboComponentState<ExpenseCategory>('category', initialCategory || 'other', initialCategory);
+  const [merchant = initialMerchant, setMerchant] = useTamboComponentState<string>('merchant', initialMerchant, initialMerchant);
+  const [total = initialTotal.toString(), setTotal] = useTamboComponentState<string>('total', initialTotal.toString(), initialTotal.toString());
+  const [currency = initialCurrency] = useTamboComponentState<string>('currency', initialCurrency, initialCurrency);
+  const [date = initialDate || '', setDate] = useTamboComponentState<string>('date', initialDate || '', initialDate || '');
+  const [items = initialItems || []] = useTamboComponentState<ReceiptItem[]>('items', initialItems || [], initialItems || []);
+  const [category = initialCategory || 'other', setCategory] = useTamboComponentState<ExpenseCategory>('category', initialCategory || 'other', initialCategory || 'other');
 
   const actions: Action[] = [
     { id: 'expense:log', label: 'Log Expense', type: 'primary' },

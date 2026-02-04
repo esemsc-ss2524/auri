@@ -26,14 +26,17 @@ export function EventToCalendar({
   onAction,
 }: EventToCalendarProps) {
   // Use Tambo component state so AI can update these fields through conversation
-  const [title, setTitle] = useTamboComponentState('title', initialTitle, initialTitle);
-  const [date, setDate] = useTamboComponentState('date', initialDate || '', initialDate);
-  const [time, setTime] = useTamboComponentState('time', initialTime || '', initialTime);
-  const [location, setLocation] = useTamboComponentState('location', initialLocation || '', initialLocation);
-  const [description, setDescription] = useTamboComponentState('description', initialDescription || '', initialDescription);
+  const [title = initialTitle, setTitle] = useTamboComponentState<string>('title', initialTitle, initialTitle);
+  const [date = initialDate || '', setDate] = useTamboComponentState<string>('date', initialDate || '', initialDate || '');
+  const [time = initialTime || '', setTime] = useTamboComponentState<string>('time', initialTime || '', initialTime || '');
+  const [location = initialLocation || '', setLocation] = useTamboComponentState<string>('location', initialLocation || '', initialLocation || '');
+  const [description = initialDescription || '', setDescription] = useTamboComponentState<string>('description', initialDescription || '', initialDescription || '');
 
   const actions: Action[] = [
     { id: 'calendar:create', label: 'Add to Calendar', type: 'primary' },
+    ...(location.trim()
+      ? [{ id: 'journey:plan', label: 'Plan Journey', type: 'secondary' } as const]
+      : []),
     { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
   ];
 
@@ -41,6 +44,13 @@ export function EventToCalendar({
     if (!onAction) return;
     if (actionId === 'calendar:create') {
       onAction(actionId, { title, date, time, location, description });
+    } else if (actionId === 'journey:plan') {
+      onAction(actionId, {
+        destination: location,
+        eventTitle: title,
+        eventDate: date,
+        eventTime: time,
+      });
     } else {
       onAction(actionId);
     }
