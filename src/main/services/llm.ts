@@ -467,6 +467,8 @@ Output format:
     if (typeof value === 'number' || typeof value === 'boolean') return value;
     if (typeof value === 'string') return value.slice(0, 512);
 
+    const isSafeKey = (key: string) => /^[a-zA-Z0-9_.-]{1,64}$/.test(key);
+
     if (Array.isArray(value)) {
       const out = value.slice(0, 20)
         .map((item) => this.sanitizeNextStepPayload(item, depth + 1))
@@ -477,11 +479,14 @@ Output format:
     if (typeof value === 'object') {
       const obj = value as Record<string, unknown>;
       const out: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(obj).slice(0, 30)) {
+      for (const [k, v] of Object.entries(obj)) {
+        if (!isSafeKey(k)) continue;
         const sanitized = this.sanitizeNextStepPayload(v, depth + 1);
         if (sanitized !== undefined) {
           out[k] = sanitized;
         }
+
+        if (Object.keys(out).length >= 30) break;
       }
       return Object.keys(out).length > 0 ? out : undefined;
     }
