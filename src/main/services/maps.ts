@@ -16,14 +16,17 @@ const activeRequests = new Map<string, AbortController>();
 function startAbortableRequest(kind: RequestKind, requestKey: string): AbortController {
   const key = `${kind}:${requestKey}`;
   const prev = activeRequests.get(key);
-  if (prev) prev.abort();
+  if (prev) {
+    prev.abort();
+    activeRequests.delete(key);
+  }
 
   const controller = new AbortController();
   activeRequests.set(key, controller);
 
   while (activeRequests.size > MAX_ACTIVE_REQUESTS) {
     const oldestKey = activeRequests.keys().next().value as string | undefined;
-    if (!oldestKey || oldestKey === key) break;
+    if (!oldestKey) break;
     const oldest = activeRequests.get(oldestKey);
     if (oldest) oldest.abort();
     activeRequests.delete(oldestKey);

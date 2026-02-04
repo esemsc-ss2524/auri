@@ -60,48 +60,46 @@ function parseEventDateTime(date?: string, time?: string): Date | null {
   const dateMatch = d.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const timeMatch = tm ? tm.match(/^(\d{1,2}):(\d{2})$/) : null;
 
-  if (dateMatch) {
-    const year = Number(dateMatch[1]);
-    const month = Number(dateMatch[2]);
-    const day = Number(dateMatch[3]);
+  if (!dateMatch) return null;
+  if (tm && !timeMatch) return null;
 
-    const hour = timeMatch ? Number(timeMatch[1]) : 0;
-    const minute = timeMatch ? Number(timeMatch[2]) : 0;
+  const year = Number(dateMatch[1]);
+  const month = Number(dateMatch[2]);
+  const day = Number(dateMatch[3]);
 
-    if (
-      Number.isFinite(year) &&
-      Number.isFinite(month) &&
-      Number.isFinite(day) &&
-      Number.isFinite(hour) &&
-      Number.isFinite(minute) &&
-      month >= 1 &&
-      month <= 12 &&
-      day >= 1 &&
-      day <= 31 &&
-      hour >= 0 &&
-      hour <= 23 &&
-      minute >= 0 &&
-      minute <= 59
-    ) {
-      const dt = new Date(year, month - 1, day, hour, minute, 0, 0);
-      if (Number.isNaN(dt.getTime())) return null;
-      if (
-        dt.getFullYear() !== year ||
-        dt.getMonth() !== month - 1 ||
-        dt.getDate() !== day ||
-        dt.getHours() !== hour ||
-        dt.getMinutes() !== minute
-      ) {
-        return null;
-      }
-      return dt;
-    }
+  const hour = timeMatch ? Number(timeMatch[1]) : 0;
+  const minute = timeMatch ? Number(timeMatch[2]) : 0;
+
+  if (
+    !Number.isFinite(year) ||
+    !Number.isFinite(month) ||
+    !Number.isFinite(day) ||
+    !Number.isFinite(hour) ||
+    !Number.isFinite(minute) ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59
+  ) {
+    return null;
   }
 
-  const combined = tm ? `${d} ${tm}` : d;
-  const parsed = new Date(combined);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return parsed;
+  const dt = new Date(year, month - 1, day, hour, minute, 0, 0);
+  if (Number.isNaN(dt.getTime())) return null;
+  if (
+    dt.getFullYear() !== year ||
+    dt.getMonth() !== month - 1 ||
+    dt.getDate() !== day ||
+    dt.getHours() !== hour ||
+    dt.getMinutes() !== minute
+  ) {
+    return null;
+  }
+  return dt;
 }
 
 /**
