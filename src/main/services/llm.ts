@@ -49,7 +49,7 @@ export class LLMService {
   private genAI: GoogleGenerativeAI;
   private modelName: string;
 
-  constructor(apiKey: string, modelName = 'gemini-2.5-flash-preview-04-17') {
+  constructor(apiKey: string, modelName = 'gemini-2.5-flash-lite') {
     this.genAI = new GoogleGenerativeAI(apiKey);
     this.modelName = modelName;
   }
