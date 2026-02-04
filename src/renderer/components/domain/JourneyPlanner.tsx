@@ -215,33 +215,36 @@ export function JourneyPlanner({
     setIsLoadingRoute(true);
     setRouteError(null);
 
-    (async () => {
-      const result = await maps.route({
-        origin: resolvedOrigin,
-        destination: resolvedDestination,
-        mode: travelMode,
+    const timeoutId = window.setTimeout(() => {
+      (async () => {
+        const result = await maps.route({
+          origin: resolvedOrigin,
+          destination: resolvedDestination,
+          mode: travelMode,
+        });
+
+        if (cancelled) return;
+
+        if (!result.success || !result.data) {
+          setRouteError(result.error || 'Failed to calculate route');
+          setRoute(null);
+          return;
+        }
+
+        setRoute(result.data);
+      })().catch((e) => {
+        if (!cancelled) {
+          setRouteError(e instanceof Error ? e.message : 'Failed to calculate route');
+          setRoute(null);
+        }
+      }).finally(() => {
+        if (!cancelled) setIsLoadingRoute(false);
       });
-
-      if (cancelled) return;
-
-      if (!result.success || !result.data) {
-        setRouteError(result.error || 'Failed to calculate route');
-        setRoute(null);
-        return;
-      }
-
-      setRoute(result.data);
-    })().catch((e) => {
-      if (!cancelled) {
-        setRouteError(e instanceof Error ? e.message : 'Failed to calculate route');
-        setRoute(null);
-      }
-    }).finally(() => {
-      if (!cancelled) setIsLoadingRoute(false);
-    });
+    }, 250);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
     };
   }, [resolvedDestination, resolvedOrigin, travelMode, mapsAvailable]);
 

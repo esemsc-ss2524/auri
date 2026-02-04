@@ -8,11 +8,63 @@ const USER_AGENT = 'auri/0.1 (https://github.com/esemsc-ss2524/auri)';
 const GEOCODE_CACHE_TTL_MS = 30 * 60 * 1000;
 const geocodeCache = new Map<string, { value: GeocodeResult | null; expiresAt: number }>();
 
+const MIN_GEOCODE_INTERVAL_MS = 1100;
+let geocodeNextAt = 0;
+let geocodeGate: Promise<void> = Promise.resolve();
+
+const MIN_ROUTE_INTERVAL_MS = 250;
+let routeNextAt = 0;
+let routeGate: Promise<void> = Promise.resolve();
+
+async function reserveExternalSlot(kind: 'geocode' | 'route'): Promise<void> {
+  const minInterval = kind === 'geocode' ? MIN_GEOCODE_INTERVAL_MS : MIN_ROUTE_INTERVAL_MS;
+
+  let nextAt = kind === 'geocode' ? geocodeNextAt : routeNextAt;
+  let gate = kind === 'geocode' ? geocodeGate : routeGate;
+
+  let release!: () => void;
+  const next = new Promise<void>((r) => {
+    release = r;
+  });
+
+  const prev = gate;
+  gate = prev.then(() => next);
+
+  if (kind === 'geocode') geocodeGate = gate;
+  else routeGate = gate;
+
+  await prev;
+
+  const waitMs = Math.max(0, nextAt - Date.now());
+  if (waitMs > 0) {
+    await new Promise<void>((r) => {
+      setTimeout(r, waitMs);
+    });
+  }
+
+  nextAt = Date.now() + minInterval;
+  if (kind === 'geocode') geocodeNextAt = nextAt;
+  else routeNextAt = nextAt;
+
+  release();
+}
+
 function sanitizeLocation(input: string, maxLen = 256): string {
   return input
     .slice(0, maxLen)
     .replace(/[\u0000-\u001F\u007F]/g, '')
     .trim();
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 export function validateRouteParams(
@@ -78,12 +130,25 @@ export async function geocodeAddress(query: string): Promise<GeocodeResult | nul
   url.searchParams.set('format', 'json');
   url.searchParams.set('limit', '1');
 
-  const response = await fetch(url.toString(), {
-    headers: {
-      'User-Agent': USER_AGENT,
-      Accept: 'application/json',
-    },
-  });
+  await reserveExternalSlot('geocode');
+  let response: Response;
+  try {
+    response = await fetchWithTimeout(
+      url.toString(),
+      {
+        headers: {
+          'User-Agent': USER_AGENT,
+          Accept: 'application/json',
+        },
+      },
+      8000
+    );
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new Error('Geocoding request timed out');
+    }
+    throw error;
+  }
 
   if (!response.ok) {
     if (response.status === 429) {
@@ -137,12 +202,25 @@ export async function getRoute(
   url.searchParams.set('overview', 'full');
   url.searchParams.set('geometries', 'geojson');
 
-  const response = await fetch(url.toString(), {
-    headers: {
-      'User-Agent': USER_AGENT,
-      Accept: 'application/json',
-    },
-  });
+  await reserveExternalSlot('route');
+  let response: Response;
+  try {
+    response = await fetchWithTimeout(
+      url.toString(),
+      {
+        headers: {
+          'User-Agent': USER_AGENT,
+          Accept: 'application/json',
+        },
+      },
+      8000
+    );
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new Error('Routing request timed out');
+    }
+    throw error;
+  }
 
   if (!response.ok) {
     if (response.status === 429) {
