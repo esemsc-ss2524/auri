@@ -201,12 +201,8 @@ export async function getRoute(
       ? 'https://routing.openstreetmap.de/routed-foot'
       : 'https://routing.openstreetmap.de/routed-car';
 
-  // OSRM's API expects the profile segment, but these hosted instances are already
-  // specialized by hostname. Keep the path as `driving`.
-  const osrmPathProfile = 'driving';
-
   const url = new URL(
-    `${baseUrl}/route/v1/${osrmPathProfile}/${origin.lng},${origin.lat};${destination.lng},${destination.lat}`
+    `${baseUrl}/route/v1/${profileUsed}/${origin.lng},${origin.lat};${destination.lng},${destination.lat}`
   );
   url.searchParams.set('overview', 'full');
   url.searchParams.set('geometries', 'geojson');
