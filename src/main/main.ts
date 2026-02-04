@@ -102,7 +102,12 @@ const setupIPC = (): void => {
   // Maps APIs
   ipcMain.handle('maps:geocode', async (_event, query: string): Promise<{ success: boolean; data?: unknown; error?: string }> => {
     try {
-      const result = await geocodeAddress(query);
+      const trimmed = query.trim();
+      if (!trimmed) {
+        return { success: true, data: null };
+      }
+
+      const result = await geocodeAddress(trimmed);
       return { success: true, data: result };
     } catch (error) {
       return {
@@ -114,9 +119,39 @@ const setupIPC = (): void => {
 
   ipcMain.handle(
     'maps:route',
-    async (_event, params: { origin: { lat: number; lng: number }; destination: { lat: number; lng: number }; mode: 'driving' | 'transit' | 'walking' }): Promise<{ success: boolean; data?: unknown; error?: string }> => {
+    async (_event, params: unknown): Promise<{ success: boolean; data?: unknown; error?: string }> => {
       try {
-        const result = await getRoute(params.origin, params.destination, params.mode);
+        const isFiniteNumber = (value: unknown): value is number => {
+          return typeof value === 'number' && Number.isFinite(value);
+        };
+
+        const isLatLng = (value: unknown): value is { lat: number; lng: number } => {
+          if (!value || typeof value !== 'object') return false;
+          const v = value as { lat?: unknown; lng?: unknown };
+          return (
+            isFiniteNumber(v.lat) &&
+            isFiniteNumber(v.lng) &&
+            v.lat >= -90 &&
+            v.lat <= 90 &&
+            v.lng >= -180 &&
+            v.lng <= 180
+          );
+        };
+
+        const isMode = (value: unknown): value is 'driving' | 'transit' | 'walking' => {
+          return value === 'driving' || value === 'transit' || value === 'walking';
+        };
+
+        if (!params || typeof params !== 'object') {
+          return { success: false, error: 'Invalid route parameters' };
+        }
+
+        const p = params as { origin?: unknown; destination?: unknown; mode?: unknown };
+        if (!isLatLng(p.origin) || !isLatLng(p.destination) || !isMode(p.mode)) {
+          return { success: false, error: 'Invalid route parameters' };
+        }
+
+        const result = await getRoute(p.origin, p.destination, p.mode);
         return { success: true, data: result };
       } catch (error) {
         return {

@@ -24,9 +24,18 @@ type RouteMode = 'driving' | 'transit' | 'walking';
 
 const USER_AGENT = 'auri/0.1 (https://github.com/esemsc-ss2524/auri)';
 
+const GEOCODE_CACHE_TTL_MS = 30 * 60 * 1000;
+const geocodeCache = new Map<string, { value: GeocodeResult | null; expiresAt: number }>();
+
 export async function geocodeAddress(query: string): Promise<GeocodeResult | null> {
   const trimmed = query.trim();
   if (!trimmed) return null;
+
+  const cacheKey = trimmed.toLowerCase();
+  const cached = geocodeCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
 
   const url = new URL('https://nominatim.openstreetmap.org/search');
   url.searchParams.set('q', trimmed);
@@ -41,22 +50,37 @@ export async function geocodeAddress(query: string): Promise<GeocodeResult | nul
   });
 
   if (!response.ok) {
+    if (response.status === 429) {
+      throw new Error('Geocoding is temporarily rate-limited. Try again in a moment.');
+    }
+    if (response.status >= 500) {
+      throw new Error('Geocoding service is temporarily unavailable. Try again later.');
+    }
     throw new Error(`Geocoding failed: ${response.status} ${response.statusText}`);
   }
 
   const data = (await response.json()) as Array<{ lat: string; lon: string; display_name: string }>;
   const first = data[0];
-  if (!first) return null;
+  if (!first) {
+    geocodeCache.set(cacheKey, { value: null, expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS });
+    return null;
+  }
 
   const lat = Number(first.lat);
   const lng = Number(first.lon);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    geocodeCache.set(cacheKey, { value: null, expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS });
+    return null;
+  }
 
-  return {
+  const result: GeocodeResult = {
     lat,
     lng,
     displayName: first.display_name,
   };
+
+  geocodeCache.set(cacheKey, { value: result, expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS });
+  return result;
 }
 
 export async function getRoute(
@@ -81,6 +105,12 @@ export async function getRoute(
   });
 
   if (!response.ok) {
+    if (response.status === 429) {
+      throw new Error('Routing is temporarily rate-limited. Try again in a moment.');
+    }
+    if (response.status >= 500) {
+      throw new Error('Routing service is temporarily unavailable. Try again later.');
+    }
     throw new Error(`Routing failed: ${response.status} ${response.statusText}`);
   }
 
@@ -125,8 +155,9 @@ export async function openInMaps(params: {
     url.searchParams.set('origin', params.origin.trim());
   }
 
-  if (params.mode) {
-    url.searchParams.set('travelmode', params.mode);
+  const mode = params.mode;
+  if (mode === 'driving' || mode === 'transit' || mode === 'walking') {
+    url.searchParams.set('travelmode', mode);
   }
 
   await shell.openExternal(url.toString());

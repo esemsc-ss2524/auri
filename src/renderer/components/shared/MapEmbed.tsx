@@ -44,7 +44,9 @@ export function MapEmbed({ destination, origin, route }: MapEmbedProps) {
     overlayLayerRef.current = overlays;
 
     // Give Leaflet a tick to compute sizes (Electron windows can start hidden).
-    queueMicrotask(() => map.invalidateSize());
+    const invalidate = () => map.invalidateSize();
+    if (typeof queueMicrotask === 'function') queueMicrotask(invalidate);
+    else Promise.resolve().then(invalidate);
 
     return () => {
       map.remove();

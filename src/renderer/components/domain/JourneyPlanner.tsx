@@ -261,12 +261,18 @@ export function JourneyPlanner({
     if (!onAction) return;
 
     if (actionId === 'calendar:create') {
+      if (!route) {
+        setError('Enter an origin to calculate a route before adding travel to your calendar.');
+        return;
+      }
+
       const start = departBy || parseEventDateTime(eventDate, eventTime) || new Date();
       const title = `Travel to ${eventTitle || destination}`;
       const descriptionParts: string[] = [];
 
       if (route) {
-        descriptionParts.push(`${formatDuration(route.durationSeconds)} via ${travelMode}`);
+        const modeLabel = travelMode === 'transit' ? 'transit (driving time)' : travelMode;
+        descriptionParts.push(`${formatDuration(route.durationSeconds)} via ${modeLabel}`);
         descriptionParts.push(formatDistance(route.distanceMeters));
       }
 
@@ -342,7 +348,7 @@ export function JourneyPlanner({
               className={`btn btn-secondary ${travelMode === 'transit' ? 'active' : ''}`}
               onClick={() => setTravelMode('transit')}
             >
-              Transit
+              Transit (driving time)
             </button>
             <button
               type="button"

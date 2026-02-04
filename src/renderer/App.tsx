@@ -20,6 +20,8 @@ const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_
 const TAMBO_ENABLED = Boolean(TAMBO_API_KEY);
 console.log('Tambo enabled:', TAMBO_ENABLED);
 
+const EMPTY_CONTEXT_HELPERS: ContextHelpers = {};
+
 /**
  * Minimized chat input for refinements
  */
@@ -280,7 +282,7 @@ function OverlayApp() {
 
   // Create context helpers to pass Gemini analysis to Tambo
   const contextHelpers = useMemo<ContextHelpers>(() => {
-    if (!analysis) return {} as ContextHelpers;
+    if (!analysis) return EMPTY_CONTEXT_HELPERS;
 
     return {
       geminiAnalysis: () => ({
