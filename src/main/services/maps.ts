@@ -10,6 +10,7 @@ const MAX_GEOCODE_CACHE_ENTRIES = 500;
 const geocodeCache = new Map<string, { value: GeocodeResult | null; expiresAt: number }>();
 
 type RequestKind = 'geocode' | 'route';
+const MAX_ACTIVE_REQUESTS = 200;
 const activeRequests = new Map<string, AbortController>();
 
 function startAbortableRequest(kind: RequestKind, requestKey: string): AbortController {
@@ -19,6 +20,15 @@ function startAbortableRequest(kind: RequestKind, requestKey: string): AbortCont
 
   const controller = new AbortController();
   activeRequests.set(key, controller);
+
+  while (activeRequests.size > MAX_ACTIVE_REQUESTS) {
+    const oldestKey = activeRequests.keys().next().value as string | undefined;
+    if (!oldestKey || oldestKey === key) break;
+    const oldest = activeRequests.get(oldestKey);
+    if (oldest) oldest.abort();
+    activeRequests.delete(oldestKey);
+  }
+
   return controller;
 }
 
@@ -388,6 +398,21 @@ export async function openInMaps(params: {
   destinationCoords?: LatLng;
   originCoords?: LatLng;
 }): Promise<void> {
+  const isLatLng = (value: unknown): value is LatLng => {
+    if (!value || typeof value !== 'object') return false;
+    const v = value as { lat?: unknown; lng?: unknown };
+    return (
+      typeof v.lat === 'number' &&
+      Number.isFinite(v.lat) &&
+      typeof v.lng === 'number' &&
+      Number.isFinite(v.lng) &&
+      v.lat >= -90 &&
+      v.lat <= 90 &&
+      v.lng >= -180 &&
+      v.lng <= 180
+    );
+  };
+
   const destination = sanitizeLocation(params.destination);
   if (!destination) {
     throw new Error('Missing destination');
@@ -395,8 +420,8 @@ export async function openInMaps(params: {
 
   const mode = params.mode;
   if (
-    params.originCoords &&
-    params.destinationCoords &&
+    isLatLng(params.originCoords) &&
+    isLatLng(params.destinationCoords) &&
     mode !== 'transit'
   ) {
     const engine = mode === 'walking' ? 'fossgis_osrm_foot' : 'fossgis_osrm_car';
