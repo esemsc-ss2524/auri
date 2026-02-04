@@ -80,6 +80,7 @@ export function JourneyPlanner({
   onAction,
 }: JourneyPlannerProps) {
   const mapsAvailable = Boolean(window.auriAPI?.maps);
+  const geolocationAvailable = typeof navigator !== 'undefined' && Boolean(navigator.geolocation);
 
   const [origin = '', setOrigin] = useTamboComponentState<string>('origin', '', '');
   const [travelMode = 'transit', setTravelMode] = useTamboComponentState<TravelMode>('travelMode', 'transit', 'transit');
@@ -107,13 +108,14 @@ export function JourneyPlanner({
     }
 
     const query = destination.trim();
-    if (!query || !mapsAvailable || !window.auriAPI?.maps) {
+    const maps = window.auriAPI?.maps;
+    if (!query || !mapsAvailable || !maps) {
       setResolvedDestination(null);
       return;
     }
 
     (async () => {
-      const result = await window.auriAPI.maps.geocode(query);
+      const result = await maps.geocode(query);
       if (cancelled) return;
 
       if (!result.success) {
@@ -140,7 +142,7 @@ export function JourneyPlanner({
     return () => {
       cancelled = true;
     };
-  }, [destination, destinationCoords]);
+  }, [destination, destinationCoords, mapsAvailable]);
 
   // Resolve origin coords.
   useEffect(() => {
@@ -148,7 +150,8 @@ export function JourneyPlanner({
     setError(null);
 
     const value = origin.trim();
-    if (!value || !mapsAvailable || !window.auriAPI?.maps) {
+    const maps = window.auriAPI?.maps;
+    if (!value || !mapsAvailable || !maps) {
       setResolvedOrigin(null);
       return;
     }
@@ -160,7 +163,7 @@ export function JourneyPlanner({
     }
 
     (async () => {
-      const result = await window.auriAPI.maps.geocode(value);
+      const result = await maps.geocode(value);
       if (cancelled) return;
 
       if (!result.success) {
@@ -187,13 +190,14 @@ export function JourneyPlanner({
     return () => {
       cancelled = true;
     };
-  }, [origin]);
+  }, [origin, mapsAvailable]);
 
   // Fetch route when origin/destination/mode changes.
   useEffect(() => {
     let cancelled = false;
 
-    if (!resolvedOrigin || !resolvedDestination || !mapsAvailable || !window.auriAPI?.maps) {
+    const maps = window.auriAPI?.maps;
+    if (!resolvedOrigin || !resolvedDestination || !mapsAvailable || !maps) {
       setRoute(null);
       return;
     }
@@ -202,7 +206,7 @@ export function JourneyPlanner({
     setError(null);
 
     (async () => {
-      const result = await window.auriAPI.maps.route({
+      const result = await maps.route({
         origin: resolvedOrigin,
         destination: resolvedDestination,
         mode: travelMode,
@@ -229,7 +233,7 @@ export function JourneyPlanner({
     return () => {
       cancelled = true;
     };
-  }, [resolvedDestination, resolvedOrigin, travelMode]);
+  }, [resolvedDestination, resolvedOrigin, travelMode, mapsAvailable]);
 
   const routeLine = useMemo(() => {
     if (!route?.geometry?.coordinates) return undefined;
@@ -338,7 +342,12 @@ export function JourneyPlanner({
               placeholder="Enter a starting location"
               disabled={!mapsAvailable}
             />
-            <button type="button" className="btn btn-secondary" onClick={handleUseCurrentLocation} disabled={!mapsAvailable}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleUseCurrentLocation}
+              disabled={!mapsAvailable || !geolocationAvailable}
+            >
               Current
             </button>
           </div>

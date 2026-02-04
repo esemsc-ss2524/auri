@@ -232,7 +232,13 @@ function OverlayApp() {
 
     if (actionId === 'journey:plan') {
       const data = payload as { destination?: string; eventTitle?: string; eventDate?: string; eventTime?: string } | undefined;
-      const destination = data?.destination || (analysis?.props.location as string | undefined) || '';
+      let destination = data?.destination;
+      const analysisLocation = (analysis?.props as { location?: unknown } | undefined)?.location;
+      if (!destination && typeof analysisLocation === 'string') {
+        destination = analysisLocation;
+      }
+
+      destination = destination || '';
       if (!destination.trim()) {
         setError('Missing destination');
         setStatus('error');

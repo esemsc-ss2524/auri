@@ -117,7 +117,7 @@ export interface AuriAPI {
   getVersion: () => Promise<string>;
   window: WindowAPI;
   state: StateAPI;
-  maps: MapsAPI;
+  maps?: MapsAPI;
 }
 
 // Extend Window interface for TypeScript

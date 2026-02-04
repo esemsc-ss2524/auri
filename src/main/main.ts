@@ -4,7 +4,7 @@ import { createScreenshotWatcher, type ScreenshotWatcher } from './watcher';
 import { WindowManager } from './windowManager';
 import { getLLMService, type AnalysisResult } from './services/llm';
 import { executeAction } from './services/actions';
-import { geocodeAddress, getRoute } from './services/maps';
+import { geocodeAddress, getRoute, validateRouteParams } from './services/maps';
 
 // Remove the application menu (File, Edit, View, etc.)
 Menu.setApplicationMenu(null);
@@ -121,37 +121,12 @@ const setupIPC = (): void => {
     'maps:route',
     async (_event, params: unknown): Promise<{ success: boolean; data?: unknown; error?: string }> => {
       try {
-        const isFiniteNumber = (value: unknown): value is number => {
-          return typeof value === 'number' && Number.isFinite(value);
-        };
-
-        const isLatLng = (value: unknown): value is { lat: number; lng: number } => {
-          if (!value || typeof value !== 'object') return false;
-          const v = value as { lat?: unknown; lng?: unknown };
-          return (
-            isFiniteNumber(v.lat) &&
-            isFiniteNumber(v.lng) &&
-            v.lat >= -90 &&
-            v.lat <= 90 &&
-            v.lng >= -180 &&
-            v.lng <= 180
-          );
-        };
-
-        const isMode = (value: unknown): value is 'driving' | 'transit' | 'walking' => {
-          return value === 'driving' || value === 'transit' || value === 'walking';
-        };
-
-        if (!params || typeof params !== 'object') {
-          return { success: false, error: 'Invalid route parameters' };
+        const validated = validateRouteParams(params);
+        if (!validated.ok) {
+          return { success: false, error: validated.error };
         }
 
-        const p = params as { origin?: unknown; destination?: unknown; mode?: unknown };
-        if (!isLatLng(p.origin) || !isLatLng(p.destination) || !isMode(p.mode)) {
-          return { success: false, error: 'Invalid route parameters' };
-        }
-
-        const result = await getRoute(p.origin, p.destination, p.mode);
+        const result = await getRoute(validated.origin, validated.destination, validated.mode);
         return { success: true, data: result };
       } catch (error) {
         return {
@@ -171,6 +146,10 @@ app.whenReady().then(() => {
     console.warn('   Set it with: export GEMINI_API_KEY=your-api-key');
   } else {
     console.log('✓ Gemini API key configured');
+  }
+
+  if (typeof globalThis.fetch !== 'function') {
+    console.warn('Global fetch is not available - maps features may not work in this runtime');
   }
 
   setupIPC();

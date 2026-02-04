@@ -1,32 +1,57 @@
 import { shell } from 'electron';
+import type { GeocodeResult, LatLng, RouteResult } from '../../shared/types';
 
-export interface LatLng {
-  lat: number;
-  lng: number;
-}
-
-export interface GeocodeResult {
-  lat: number;
-  lng: number;
-  displayName: string;
-}
-
-export interface RouteResult {
-  distanceMeters: number;
-  durationSeconds: number;
-  profileUsed: 'driving' | 'walking';
-  geometry: {
-    type: 'LineString';
-    coordinates: Array<[number, number]>; // [lng, lat]
-  };
-}
-
-type RouteMode = 'driving' | 'transit' | 'walking';
+export type RouteMode = 'driving' | 'transit' | 'walking';
 
 const USER_AGENT = 'auri/0.1 (https://github.com/esemsc-ss2524/auri)';
 
 const GEOCODE_CACHE_TTL_MS = 30 * 60 * 1000;
 const geocodeCache = new Map<string, { value: GeocodeResult | null; expiresAt: number }>();
+
+function sanitizeLocation(input: string, maxLen = 256): string {
+  return input
+    .slice(0, maxLen)
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .trim();
+}
+
+export function validateRouteParams(
+  input: unknown
+):
+  | { ok: true; origin: LatLng; destination: LatLng; mode: RouteMode }
+  | { ok: false; error: string } {
+  const isFiniteNumber = (value: unknown): value is number => {
+    return typeof value === 'number' && Number.isFinite(value);
+  };
+
+  const isLatLng = (value: unknown): value is LatLng => {
+    if (!value || typeof value !== 'object') return false;
+    const v = value as { lat?: unknown; lng?: unknown };
+    return (
+      isFiniteNumber(v.lat) &&
+      isFiniteNumber(v.lng) &&
+      v.lat >= -90 &&
+      v.lat <= 90 &&
+      v.lng >= -180 &&
+      v.lng <= 180
+    );
+  };
+
+  const isMode = (value: unknown): value is RouteMode => {
+    return value === 'driving' || value === 'transit' || value === 'walking';
+  };
+
+  if (!input || typeof input !== 'object') {
+    return { ok: false, error: 'Invalid route parameters' };
+  }
+
+  const p = input as { origin?: unknown; destination?: unknown; mode?: unknown };
+  if (!isLatLng(p.origin) || !isLatLng(p.destination) || !isMode(p.mode)) {
+    return { ok: false, error: 'Invalid route parameters' };
+  }
+
+  return { ok: true, origin: p.origin, destination: p.destination, mode: p.mode };
+}
 
 export async function geocodeAddress(query: string): Promise<GeocodeResult | null> {
   if (typeof globalThis.fetch !== 'function') {
@@ -152,7 +177,7 @@ export async function openInMaps(params: {
   origin?: string;
   mode?: RouteMode;
 }): Promise<void> {
-  const destination = params.destination.trim();
+  const destination = sanitizeLocation(params.destination);
   if (!destination) {
     throw new Error('Missing destination');
   }
@@ -162,7 +187,7 @@ export async function openInMaps(params: {
   url.searchParams.set('destination', destination);
 
   if (params.origin?.trim()) {
-    url.searchParams.set('origin', params.origin.trim());
+    url.searchParams.set('origin', sanitizeLocation(params.origin));
   }
 
   const mode = params.mode;

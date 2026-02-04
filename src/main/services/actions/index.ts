@@ -62,15 +62,26 @@ export async function executeAction(type: string, payload: unknown): Promise<Act
       }
 
       case 'maps:open': {
-        const payloadObj = payload as { destination?: string; origin?: string; mode?: 'driving' | 'transit' | 'walking' };
-        if (!payloadObj?.destination) {
+        const obj = (payload ?? {}) as Partial<{
+          destination: unknown;
+          origin: unknown;
+          mode: unknown;
+        }>;
+
+        const destination = typeof obj.destination === 'string' ? obj.destination.trim() : '';
+        const origin = typeof obj.origin === 'string' ? obj.origin.trim() : undefined;
+        const mode = obj.mode === 'driving' || obj.mode === 'transit' || obj.mode === 'walking'
+          ? obj.mode
+          : undefined;
+
+        if (!destination) {
           return { success: false, error: 'Missing destination for maps' };
         }
 
         await openInMaps({
-          destination: payloadObj.destination,
-          origin: payloadObj.origin,
-          mode: payloadObj.mode,
+          destination,
+          origin,
+          mode,
         });
         return { success: true, message: 'Opening directions...' };
       }
