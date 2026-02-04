@@ -79,6 +79,8 @@ export function JourneyPlanner({
   eventTime,
   onAction,
 }: JourneyPlannerProps) {
+  const mapsAvailable = Boolean(window.auriAPI?.maps);
+
   const [origin = '', setOrigin] = useTamboComponentState<string>('origin', '', '');
   const [travelMode = 'transit', setTravelMode] = useTamboComponentState<TravelMode>('travelMode', 'transit', 'transit');
 
@@ -87,6 +89,12 @@ export function JourneyPlanner({
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoadingRoute, setIsLoadingRoute] = useState(false);
+
+  useEffect(() => {
+    if (!mapsAvailable) {
+      setError('Maps integration is unavailable in this environment.');
+    }
+  }, [mapsAvailable]);
 
   // Resolve destination coords.
   useEffect(() => {
@@ -99,7 +107,7 @@ export function JourneyPlanner({
     }
 
     const query = destination.trim();
-    if (!query || !window.auriAPI?.maps) {
+    if (!query || !mapsAvailable || !window.auriAPI?.maps) {
       setResolvedDestination(null);
       return;
     }
@@ -140,7 +148,7 @@ export function JourneyPlanner({
     setError(null);
 
     const value = origin.trim();
-    if (!value || !window.auriAPI?.maps) {
+    if (!value || !mapsAvailable || !window.auriAPI?.maps) {
       setResolvedOrigin(null);
       return;
     }
@@ -185,7 +193,7 @@ export function JourneyPlanner({
   useEffect(() => {
     let cancelled = false;
 
-    if (!resolvedOrigin || !resolvedDestination || !window.auriAPI?.maps) {
+    if (!resolvedOrigin || !resolvedDestination || !mapsAvailable || !window.auriAPI?.maps) {
       setRoute(null);
       return;
     }
@@ -328,8 +336,9 @@ export function JourneyPlanner({
               value={origin}
               onChange={(e) => setOrigin(e.target.value)}
               placeholder="Enter a starting location"
+              disabled={!mapsAvailable}
             />
-            <button type="button" className="btn btn-secondary" onClick={handleUseCurrentLocation}>
+            <button type="button" className="btn btn-secondary" onClick={handleUseCurrentLocation} disabled={!mapsAvailable}>
               Current
             </button>
           </div>
@@ -340,6 +349,7 @@ export function JourneyPlanner({
               type="button"
               className={`btn btn-secondary ${travelMode === 'driving' ? 'active' : ''}`}
               onClick={() => setTravelMode('driving')}
+              disabled={!mapsAvailable}
             >
               Drive
             </button>
@@ -347,6 +357,7 @@ export function JourneyPlanner({
               type="button"
               className={`btn btn-secondary ${travelMode === 'transit' ? 'active' : ''}`}
               onClick={() => setTravelMode('transit')}
+              disabled={!mapsAvailable}
             >
               Transit (driving time)
             </button>
@@ -354,6 +365,7 @@ export function JourneyPlanner({
               type="button"
               className={`btn btn-secondary ${travelMode === 'walking' ? 'active' : ''}`}
               onClick={() => setTravelMode('walking')}
+              disabled={!mapsAvailable}
             >
               Walk
             </button>
@@ -383,7 +395,7 @@ export function JourneyPlanner({
         </div>
       </div>
 
-      <ActionBar actions={actions} onAction={handleAction} loading={isLoadingRoute} disabled={!destination.trim()} />
+      <ActionBar actions={actions} onAction={handleAction} loading={isLoadingRoute} disabled={!destination.trim() || !mapsAvailable} />
     </div>
   );
 }

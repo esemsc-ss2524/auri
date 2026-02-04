@@ -127,7 +127,7 @@ const auriAPI: AuriAPI = {
       origin: { lat: number; lng: number };
       destination: { lat: number; lng: number };
       mode: 'driving' | 'transit' | 'walking';
-    }): Promise<IPCResponse<{ distanceMeters: number; durationSeconds: number; geometry: { type: 'LineString'; coordinates: Array<[number, number]> } }>> => {
+    }): Promise<IPCResponse<{ distanceMeters: number; durationSeconds: number; profileUsed: 'driving' | 'walking'; geometry: { type: 'LineString'; coordinates: Array<[number, number]> } }>> => {
       return ipcRenderer.invoke('maps:route', params);
     },
   },

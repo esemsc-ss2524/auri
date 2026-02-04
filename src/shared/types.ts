@@ -32,6 +32,7 @@ export interface Action {
 export interface IPCResponse<T = unknown> {
   success: boolean;
   data?: T;
+  message?: string;
   error?: string;
 }
 
@@ -83,6 +84,7 @@ export interface GeocodeResult {
 export interface RouteResult {
   distanceMeters: number;
   durationSeconds: number;
+  profileUsed: 'driving' | 'walking';
   geometry: {
     type: 'LineString';
     coordinates: Array<[number, number]>; // [lng, lat]

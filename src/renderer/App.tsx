@@ -262,7 +262,7 @@ function OverlayApp() {
 
       if (result.success) {
         setStatus('success');
-        const message = (result.data as { message?: string })?.message || 'Action completed!';
+        const message = result.message || (result.data as { message?: string })?.message || 'Action completed!';
         setActionMessage(message);
 
         // Auto-close after success

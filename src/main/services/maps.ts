@@ -14,6 +14,7 @@ export interface GeocodeResult {
 export interface RouteResult {
   distanceMeters: number;
   durationSeconds: number;
+  profileUsed: 'driving' | 'walking';
   geometry: {
     type: 'LineString';
     coordinates: Array<[number, number]>; // [lng, lat]
@@ -28,6 +29,10 @@ const GEOCODE_CACHE_TTL_MS = 30 * 60 * 1000;
 const geocodeCache = new Map<string, { value: GeocodeResult | null; expiresAt: number }>();
 
 export async function geocodeAddress(query: string): Promise<GeocodeResult | null> {
+  if (typeof globalThis.fetch !== 'function') {
+    throw new Error('Global fetch is not available in this Electron runtime');
+  }
+
   const trimmed = query.trim();
   if (!trimmed) return null;
 
@@ -88,8 +93,12 @@ export async function getRoute(
   destination: LatLng,
   mode: RouteMode
 ): Promise<RouteResult> {
+  if (typeof globalThis.fetch !== 'function') {
+    throw new Error('Global fetch is not available in this Electron runtime');
+  }
+
   // OSRM's public endpoint doesn't support transit. Approximate using driving.
-  const profile = mode === 'walking' ? 'walking' : 'driving';
+  const profile: 'driving' | 'walking' = mode === 'walking' ? 'walking' : 'driving';
 
   const url = new URL(
     `https://router.project-osrm.org/route/v1/${profile}/${origin.lng},${origin.lat};${destination.lng},${destination.lat}`
@@ -133,6 +142,7 @@ export async function getRoute(
   return {
     distanceMeters: route.distance,
     durationSeconds: route.duration,
+    profileUsed: profile,
     geometry: route.geometry,
   };
 }

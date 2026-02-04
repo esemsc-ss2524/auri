@@ -33,7 +33,7 @@ export function MapWindow() {
     try {
       const result: IPCResponse = await window.auriAPI.executeAction(actionId, payload);
       if (result.success) {
-        const msg = (result.data as { message?: string })?.message || 'Done';
+        const msg = result.message || (result.data as { message?: string })?.message || 'Done';
         setMessage(msg);
       } else {
         setError(result.error || 'Action failed');
