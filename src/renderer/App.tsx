@@ -367,7 +367,7 @@ export function App() {
   }
 
   // Render with Tambo when API key is available
-  // Layout: Interactable component on top, refinement chat at bottom
+  // Layout: Horizontal - component on left, chat on right
   if (TAMBO_ENABLED) {
     return (
       <TamboProvider
@@ -375,23 +375,20 @@ export function App() {
         components={tamboComponents}
         contextHelpers={contextHelpers}
       >
-        <div className="overlay-container">
+        <div className="overlay-container horizontal-layout">
           <Header />
 
-          {/* Main content area - the interactable component */}
-          <main className="overlay-body component-view">
-            {/* Analysis message */}
-            <div className="analysis-message">
-              <p>{analysis.message}</p>
-            </div>
+          {/* Horizontal split: component left, chat right */}
+          <div className="horizontal-content">
+            {/* Left side - the interactable component */}
+            <main className="component-panel">
+              <InteractableContent analysis={analysis} onAction={handleAction} />
+            </main>
 
-            {/* The interactable component - placed outside chat */}
-            <InteractableContent analysis={analysis} onAction={handleAction} />
-          </main>
-
-          {/* Refinement chat at bottom */}
-          <div className="refinement-area">
-            <RefinementChat />
+            {/* Right side - chat panel */}
+            <aside className="chat-panel">
+              <RefinementChat />
+            </aside>
           </div>
 
           <footer className="overlay-footer">
@@ -407,11 +404,6 @@ export function App() {
     <div className="overlay-container">
       <Header />
       <main className="overlay-body">
-        {/* Show the analysis message */}
-        <div className="analysis-message">
-          <p>{analysis.message}</p>
-        </div>
-
         {/* Render the component */}
         <TamboRenderer
           analysis={analysis}
