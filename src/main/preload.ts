@@ -123,10 +123,7 @@ const auriAPI: AuriAPI = {
       query: string,
       options?: { requestKey?: string }
     ): Promise<IPCResponse<{ lat: number; lng: number; displayName: string } | null>> => {
-      if (options?.requestKey) {
-        return ipcRenderer.invoke('maps:geocode', { query, requestKey: options.requestKey });
-      }
-      return ipcRenderer.invoke('maps:geocode', query);
+      return ipcRenderer.invoke('maps:geocode', { query, requestKey: options?.requestKey });
     },
 
     route: (params: {

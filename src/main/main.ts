@@ -108,7 +108,7 @@ const setupIPC = (): void => {
           : (input as { query?: unknown } | null | undefined)?.query;
 
       const requestKey =
-        typeof input === 'object' && input !== null
+        input && typeof input === 'object' && !Array.isArray(input)
           ? ((input as { requestKey?: unknown }).requestKey)
           : undefined;
 
@@ -122,7 +122,7 @@ const setupIPC = (): void => {
       }
 
       const result = await geocodeAddress(trimmed, {
-        requestKey: typeof requestKey === 'string' ? requestKey : undefined,
+        requestKey: typeof requestKey === 'string' && requestKey.trim() ? requestKey : undefined,
       });
       return { success: true, data: result };
     } catch (error) {
@@ -142,8 +142,9 @@ const setupIPC = (): void => {
           return { success: false, error: validated.error };
         }
 
+        const requestKey = validated.requestKey && validated.requestKey.trim() ? validated.requestKey : undefined;
         const result = await getRoute(validated.origin, validated.destination, validated.mode, {
-          requestKey: validated.requestKey,
+          requestKey,
         });
         return { success: true, data: result };
       } catch (error) {

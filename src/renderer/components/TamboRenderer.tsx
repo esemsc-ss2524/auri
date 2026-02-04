@@ -1,6 +1,14 @@
-import { z } from 'zod';
+import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { tamboComponents, getComponentForType } from '../tambo/registry';
 import type { AnalysisResult } from '../../shared/types';
+
+function isStandardSchema(schema: unknown): schema is StandardSchemaV1<unknown, unknown> {
+  return Boolean(schema) && typeof schema === 'object' && '~standard' in schema;
+}
+
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return Boolean(value) && typeof (value as PromiseLike<unknown>).then === 'function';
+}
 
 interface TamboRendererProps {
   analysis: AnalysisResult;
@@ -39,12 +47,22 @@ export function TamboRenderer({ analysis, onAction }: TamboRendererProps) {
   let props: Record<string, unknown> = analysis.props;
 
   const schema = registration.propsSchema;
-  if (schema && schema instanceof z.ZodType) {
-    const validation = schema.safeParse(analysis.props);
-    if (!validation.success) {
-      console.warn(`Props validation failed for ${componentName}:`, validation.error.issues);
-    } else {
-      props = validation.data as Record<string, unknown>;
+  if (schema && isStandardSchema(schema)) {
+    const standard = schema['~standard'];
+    if (standard && typeof standard.validate === 'function') {
+      try {
+        const result = standard.validate(analysis.props);
+
+        if (!isPromiseLike(result)) {
+          if (result.issues && result.issues.length > 0) {
+            console.warn(`Props validation failed for ${componentName}:`, result.issues);
+          } else {
+            props = result.value as Record<string, unknown>;
+          }
+        }
+      } catch (error) {
+        console.warn(`Props validation failed for ${componentName}:`, error);
+      }
     }
   }
 
