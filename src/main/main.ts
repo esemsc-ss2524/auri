@@ -4,7 +4,7 @@ import { createScreenshotWatcher, type ScreenshotWatcher } from './watcher';
 import { WindowManager } from './windowManager';
 import { getLLMService, type AnalysisResult } from './services/llm';
 import { executeAction } from './services/actions';
-import { geocodeAddress, getRoute, validateRouteParams } from './services/maps';
+import { geocodeAddress, getRoute, normalizeRequestKey, validateRouteParams } from './services/maps';
 
 // Remove the application menu (File, Edit, View, etc.)
 Menu.setApplicationMenu(null);
@@ -107,10 +107,12 @@ const setupIPC = (): void => {
           ? input
           : (input as { query?: unknown } | null | undefined)?.query;
 
-      const requestKey =
+      const requestKeyRaw =
         input && typeof input === 'object' && !Array.isArray(input)
           ? ((input as { requestKey?: unknown }).requestKey)
           : undefined;
+
+      const requestKey = normalizeRequestKey(requestKeyRaw);
 
       if (typeof query !== 'string') {
         return { success: false, error: 'Query must be a string' };
@@ -122,7 +124,7 @@ const setupIPC = (): void => {
       }
 
       const result = await geocodeAddress(trimmed, {
-        requestKey: typeof requestKey === 'string' && requestKey.trim() ? requestKey : undefined,
+        requestKey,
       });
       return { success: true, data: result };
     } catch (error) {
@@ -142,10 +144,8 @@ const setupIPC = (): void => {
           return { success: false, error: validated.error };
         }
 
-        const requestKey = validated.requestKey && validated.requestKey.trim() ? validated.requestKey : undefined;
-        const result = await getRoute(validated.origin, validated.destination, validated.mode, {
-          requestKey,
-        });
+        const { origin, destination, mode, requestKey } = validated;
+        const result = await getRoute(origin, destination, mode, { requestKey });
         return { success: true, data: result };
       } catch (error) {
         return {

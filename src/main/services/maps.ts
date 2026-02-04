@@ -98,6 +98,13 @@ function sanitizeLocation(input: string, maxLen = 256): string {
     .trim();
 }
 
+export function normalizeRequestKey(value: unknown, maxLen = 128): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim().replace(/[\u0000-\u001F\u007F]/g, '');
+  if (!trimmed) return undefined;
+  return trimmed.slice(0, maxLen);
+}
+
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
@@ -164,7 +171,7 @@ export function validateRouteParams(
     return { ok: false, error: 'Invalid travel mode' };
   }
 
-  const requestKey = typeof p.requestKey === 'string' && p.requestKey.trim() ? p.requestKey : undefined;
+  const requestKey = normalizeRequestKey(p.requestKey);
 
   return { ok: true, origin: p.origin, destination: p.destination, mode: p.mode, requestKey };
 }
@@ -192,7 +199,7 @@ export async function geocodeAddress(
     geocodeCache.delete(cacheKey);
   }
 
-  const requestKey = options?.requestKey;
+  const requestKey = normalizeRequestKey(options?.requestKey);
   const requestController = requestKey ? startAbortableRequest('geocode', requestKey) : null;
   const abortSignal = requestController?.signal;
 
@@ -285,7 +292,7 @@ export async function getRoute(
     throw new Error('Global fetch is not available in this Electron runtime');
   }
 
-  const requestKey = options?.requestKey;
+  const requestKey = normalizeRequestKey(options?.requestKey);
   const requestController = requestKey ? startAbortableRequest('route', requestKey) : null;
   const abortSignal = requestController?.signal;
 
