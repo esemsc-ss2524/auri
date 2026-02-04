@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useTamboComponentState } from '@tambo-ai/react';
 import { ActionBar, MapEmbed } from '../shared';
 import type { Action, LatLng, RouteMode, RouteResult } from '../../../shared/types';
 
@@ -82,8 +81,8 @@ export function JourneyPlanner({
   const mapsAvailable = Boolean(window.auriAPI?.maps);
   const geolocationAvailable = typeof navigator !== 'undefined' && Boolean(navigator.geolocation);
 
-  const [origin = '', setOrigin] = useTamboComponentState<string>('origin', '', '');
-  const [travelMode = 'transit', setTravelMode] = useTamboComponentState<TravelMode>('travelMode', 'transit', 'transit');
+  const [origin, setOrigin] = useState('');
+  const [travelMode, setTravelMode] = useState<TravelMode>('transit');
 
   const [resolvedDestination, setResolvedDestination] = useState<LatLng | null>(destinationCoords ?? null);
   const [resolvedOrigin, setResolvedOrigin] = useState<LatLng | null>(null);
