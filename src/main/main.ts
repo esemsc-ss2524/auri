@@ -3,6 +3,7 @@ import path from 'path';
 import { createScreenshotWatcher, type ScreenshotWatcher } from './watcher';
 import { WindowManager } from './windowManager';
 import { getLLMService, type AnalysisResult } from './services/llm';
+import { executeAction } from './services/actions';
 
 // Remove the application menu (File, Edit, View, etc.)
 Menu.setApplicationMenu(null);
@@ -86,71 +87,15 @@ const setupIPC = (): void => {
     }
   });
 
-  // Handle action execution
-  ipcMain.handle('action:execute', async (_event, { type, payload }: { type: string; payload: unknown }): Promise<{ success: boolean; data?: unknown; error?: string }> => {
-    console.log(`Executing action: ${type}`, payload);
-
-    try {
-      switch (type) {
-        case 'copy': {
-          // Copy text to clipboard
-          const text = typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
-          clipboard.writeText(text);
-          return { success: true, data: { copied: true } };
-        }
-
-        case 'calendar:create': {
-          // For MVP: Just log and return success
-          // In production: Would create ICS file or integrate with calendar API
-          console.log('Calendar event data:', payload);
-          return { success: true, data: { message: 'Calendar integration coming soon!' } };
-        }
-
-        case 'tasks:create': {
-          // For MVP: Copy tasks to clipboard
-          const tasks = payload as { items?: Array<{ text: string; completed: boolean }> };
-          if (tasks.items) {
-            const text = tasks.items.map(item => `${item.completed ? '✓' : '☐'} ${item.text}`).join('\n');
-            clipboard.writeText(text);
-            return { success: true, data: { message: 'Tasks copied to clipboard!' } };
-          }
-          return { success: false, error: 'No tasks to copy' };
-        }
-
-        case 'expense:log': {
-          // For MVP: Copy expense details to clipboard
-          const expense = payload as { merchant?: string; total?: number; currency?: string };
-          const text = `Expense: ${expense.merchant || 'Unknown'} - ${expense.currency || '$'}${expense.total || 0}`;
-          clipboard.writeText(text);
-          return { success: true, data: { message: 'Expense copied to clipboard!' } };
-        }
-
-        case 'flashcards:export': {
-          // For MVP: Copy flashcards to clipboard
-          const flashcards = payload as { cards?: Array<{ front: string; back: string }> };
-          if (flashcards.cards) {
-            const text = flashcards.cards.map((card, i) => `Card ${i + 1}:\nQ: ${card.front}\nA: ${card.back}`).join('\n\n');
-            clipboard.writeText(text);
-            return { success: true, data: { message: 'Flashcards copied to clipboard!' } };
-          }
-          return { success: false, error: 'No flashcards to export' };
-        }
-
-        case 'dismiss': {
-          // Just close the overlay
-          return { success: true };
-        }
-
-        default:
-          return { success: false, error: `Unknown action type: ${type}` };
-      }
-    } catch (error) {
-      console.error('Action execution failed:', error);
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Unknown error during action',
-      };
-    }
+  // Handle action execution - use the action service
+  ipcMain.handle('action:execute', async (_event, { type, payload }: { type: string; payload: unknown }): Promise<{ success: boolean; data?: unknown; error?: string; message?: string }> => {
+    const result = await executeAction(type, payload);
+    return {
+      success: result.success,
+      data: result.data,
+      error: result.error,
+      message: result.message,
+    };
   });
 };
 
