@@ -1,9 +1,15 @@
 import { useState, useEffect, useMemo } from 'react';
-import { TamboProvider } from '@tambo-ai/react';
-import type { InitialTamboThreadMessage } from '@tambo-ai/react';
+import { TamboProvider, useTamboThreadInput, useTamboThread } from '@tambo-ai/react';
+import type { ContextHelpers } from '@tambo-ai/react';
 import type { ScreenshotData, OverlayStatus, AnalysisResult } from '../shared/types';
-import { tamboComponents, getComponentForType } from './tambo/registry';
-import { TamboChat } from './components/TamboChat';
+import {
+  tamboComponents,
+  InteractableEvent,
+  InteractableChecklist,
+  InteractableReceipt,
+  InteractableFlashcards,
+  InteractableGeneric,
+} from './tambo/registry';
 import { TamboRenderer } from './components/TamboRenderer';
 
 // Tambo API key from environment (injected via preload or vite env)
@@ -12,6 +18,156 @@ const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_
 // Check if Tambo is configured
 const TAMBO_ENABLED = Boolean(TAMBO_API_KEY);
 console.log('Tambo enabled:', TAMBO_ENABLED);
+
+/**
+ * Minimized chat input for refinements
+ */
+function RefinementChat() {
+  const { value, setValue, submit, isPending } = useTamboThreadInput();
+  const { thread } = useTamboThread();
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (value.trim() && !isPending) {
+      submit();
+      setIsExpanded(true); // Expand to show response
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit(e);
+    }
+  };
+
+  // Get conversation messages (skip any initial seeded messages)
+  const conversationMessages = thread.messages || [];
+
+  return (
+    <div className={`refinement-chat ${isExpanded ? 'expanded' : ''}`}>
+      {/* Conversation history when expanded */}
+      {isExpanded && conversationMessages.length > 0 && (
+        <div className="chat-history">
+          {conversationMessages.map((message) => (
+            <div
+              key={message.id}
+              className={`chat-bubble ${message.role === 'user' ? 'user' : 'assistant'}`}
+            >
+              {Array.isArray(message.content) ? (
+                message.content.map((part, i) =>
+                  part.type === 'text' ? <span key={i}>{part.text}</span> : null
+                )
+              ) : (
+                <span>{String(message.content)}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Input area */}
+      <form className="refinement-input" onSubmit={handleSubmit}>
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="Ask to change something... (e.g., 'change the date to tomorrow')"
+          disabled={isPending}
+          onFocus={() => setIsExpanded(conversationMessages.length > 0)}
+        />
+        <button type="submit" disabled={!value.trim() || isPending}>
+          {isPending ? '...' : 'Send'}
+        </button>
+      </form>
+
+      {/* Toggle button */}
+      {conversationMessages.length > 0 && (
+        <button
+          className="toggle-chat"
+          onClick={() => setIsExpanded(!isExpanded)}
+        >
+          {isExpanded ? 'Hide chat' : `Show chat (${conversationMessages.length})`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Render the appropriate interactable component based on analysis type
+ */
+function InteractableContent({
+  analysis,
+  onAction,
+}: {
+  analysis: AnalysisResult;
+  onAction: (actionId: string, payload?: unknown) => void;
+}) {
+  const classificationType = analysis.classification.type;
+  const props = analysis.props;
+  const interactableId = `auri-${classificationType}`;
+
+  // Render the appropriate interactable component
+  switch (classificationType) {
+    case 'event':
+      return (
+        <InteractableEvent
+          interactableId={interactableId}
+          title={(props.title as string) || 'Untitled Event'}
+          date={props.date as string}
+          time={props.time as string}
+          location={props.location as string}
+          description={props.description as string}
+          onAction={onAction}
+        />
+      );
+    case 'checklist':
+      return (
+        <InteractableChecklist
+          interactableId={interactableId}
+          title={props.title as string}
+          items={(props.items as Array<{ text: string; completed: boolean }>) || []}
+          dueDate={props.dueDate as string}
+          onAction={onAction}
+        />
+      );
+    case 'receipt':
+      return (
+        <InteractableReceipt
+          interactableId={interactableId}
+          merchant={(props.merchant as string) || 'Unknown'}
+          total={(props.total as number) || 0}
+          currency={props.currency as string}
+          date={props.date as string}
+          items={props.items as Array<{ name: string; price: number; quantity?: number }>}
+          category={props.category as 'food' | 'transport' | 'shopping' | 'entertainment' | 'utilities' | 'health' | 'other'}
+          onAction={onAction}
+        />
+      );
+    case 'note':
+      return (
+        <InteractableFlashcards
+          interactableId={interactableId}
+          topic={props.topic as string}
+          cards={(props.cards as Array<{ front: string; back: string }>) || []}
+          source={props.source as string}
+          onAction={onAction}
+        />
+      );
+    default:
+      return (
+        <InteractableGeneric
+          interactableId={interactableId}
+          extractedText={props.extractedText as string}
+          summary={props.summary as string}
+          onAction={onAction}
+        />
+      );
+  }
+}
 
 export function App() {
   const [screenshot, setScreenshot] = useState<ScreenshotData | null>(null);
@@ -105,19 +261,26 @@ export function App() {
     }
   };
 
-  // Create initial messages for Tambo thread from Gemini analysis
-  const initialMessages = useMemo<InitialTamboThreadMessage[]>(() => {
-    if (!analysis) return [];
+  // Create context helpers to pass Gemini analysis to Tambo
+  const contextHelpers = useMemo<ContextHelpers>(() => {
+    if (!analysis) return {};
 
-    // Create the initial assistant message with the component render request
-    return [
-      {
-        role: 'assistant' as const,
-        content: analysis.message,
-        componentName: analysis.component || getComponentForType(analysis.classification.type),
-        componentProps: analysis.props,
-      },
-    ];
+    return {
+      geminiAnalysis: () => ({
+        key: 'geminiAnalysis',
+        value: JSON.stringify({
+          type: analysis.classification.type,
+          confidence: analysis.classification.confidence,
+          component: analysis.component,
+          extractedData: analysis.props,
+          message: analysis.message,
+        }),
+      }),
+      currentComponent: () => ({
+        key: 'currentComponent',
+        value: `The user is viewing a ${analysis.classification.type} component with the following data: ${JSON.stringify(analysis.props)}. Help them refine or modify this data through conversation. When they ask to change something, update the corresponding field in the interactable component.`,
+      }),
+    };
   }, [analysis]);
 
   // Get just the filename from the path
@@ -203,23 +366,34 @@ export function App() {
     );
   }
 
-  // Render with Tambo chat when API key is available
+  // Render with Tambo when API key is available
+  // Layout: Interactable component on top, refinement chat at bottom
   if (TAMBO_ENABLED) {
     return (
       <TamboProvider
         apiKey={TAMBO_API_KEY}
         components={tamboComponents}
-        initialMessages={initialMessages}
+        contextHelpers={contextHelpers}
       >
         <div className="overlay-container">
           <Header />
-          <main className="overlay-body">
-            <TamboChat
-              analysis={analysis}
-              onAction={handleAction}
-              onClose={handleClose}
-            />
+
+          {/* Main content area - the interactable component */}
+          <main className="overlay-body component-view">
+            {/* Analysis message */}
+            <div className="analysis-message">
+              <p>{analysis.message}</p>
+            </div>
+
+            {/* The interactable component - placed outside chat */}
+            <InteractableContent analysis={analysis} onAction={handleAction} />
           </main>
+
+          {/* Refinement chat at bottom */}
+          <div className="refinement-area">
+            <RefinementChat />
+          </div>
+
           <footer className="overlay-footer">
             <span className="hint">Chat to refine • Esc to close</span>
           </footer>

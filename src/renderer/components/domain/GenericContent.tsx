@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useTamboComponentState } from '@tambo-ai/react';
 import { ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
 
@@ -6,18 +6,22 @@ export interface GenericContentProps {
   extractedText?: string;
   summary?: string;
   suggestedActions?: string[];
-  onAction: (actionId: string, payload?: unknown) => void;
+  onAction?: (actionId: string, payload?: unknown) => void;
 }
 
 /**
  * Fallback component for unclassified content
+ * Uses useTamboComponentState so AI can update through conversation
  */
 export function GenericContent({
-  extractedText,
-  summary,
+  extractedText: initialText,
+  summary: initialSummary,
   onAction,
 }: GenericContentProps) {
-  const [selectedAction, setSelectedAction] = useState<string>('copy');
+  // Use Tambo component state for AI-updatable fields
+  const [extractedText] = useTamboComponentState('extractedText', initialText, initialText);
+  const [summary] = useTamboComponentState('summary', initialSummary, initialSummary);
+  const [selectedAction, setSelectedAction] = useTamboComponentState('selectedAction', 'copy');
 
   const actionOptions = [
     { id: 'copy', label: 'Copy text to clipboard' },
@@ -31,8 +35,9 @@ export function GenericContent({
   ];
 
   const handleAction = (actionId: string) => {
+    if (!onAction) return;
     if (actionId === 'generic:execute') {
-      onAction(selectedAction, { text: extractedText, summary });
+      onAction(selectedAction || 'copy', { text: extractedText, summary });
     } else {
       onAction(actionId);
     }

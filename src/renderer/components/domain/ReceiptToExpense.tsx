@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useTamboComponentState } from '@tambo-ai/react';
 import { EditableField, ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
 
@@ -18,7 +18,7 @@ export interface ReceiptToExpenseProps {
   items?: ReceiptItem[];
   category?: ExpenseCategory;
   paymentMethod?: string;
-  onAction: (actionId: string, payload?: unknown) => void;
+  onAction?: (actionId: string, payload?: unknown) => void;
 }
 
 const CATEGORY_LABELS: Record<ExpenseCategory, string> = {
@@ -33,6 +33,7 @@ const CATEGORY_LABELS: Record<ExpenseCategory, string> = {
 
 /**
  * Receipt component with expense tracking
+ * Uses useTamboComponentState so AI can update through conversation
  */
 export function ReceiptToExpense({
   merchant: initialMerchant,
@@ -43,12 +44,13 @@ export function ReceiptToExpense({
   category: initialCategory,
   onAction,
 }: ReceiptToExpenseProps) {
-  const [merchant, setMerchant] = useState(initialMerchant);
-  const [total, setTotal] = useState(initialTotal.toString());
-  const [currency] = useState(initialCurrency);
-  const [date, setDate] = useState(initialDate || '');
-  const [items] = useState<ReceiptItem[]>(initialItems || []);
-  const [category, setCategory] = useState<ExpenseCategory>(initialCategory || 'other');
+  // Use Tambo component state for AI-updatable fields
+  const [merchant, setMerchant] = useTamboComponentState('merchant', initialMerchant, initialMerchant);
+  const [total, setTotal] = useTamboComponentState('total', initialTotal.toString(), initialTotal.toString());
+  const [currency] = useTamboComponentState('currency', initialCurrency, initialCurrency);
+  const [date, setDate] = useTamboComponentState('date', initialDate || '', initialDate);
+  const [items] = useTamboComponentState<ReceiptItem[]>('items', initialItems || [], initialItems);
+  const [category, setCategory] = useTamboComponentState<ExpenseCategory>('category', initialCategory || 'other', initialCategory);
 
   const actions: Action[] = [
     { id: 'expense:log', label: 'Log Expense', type: 'primary' },
@@ -56,10 +58,11 @@ export function ReceiptToExpense({
   ];
 
   const handleAction = (actionId: string) => {
+    if (!onAction) return;
     if (actionId === 'expense:log') {
       onAction(actionId, {
         merchant,
-        total: parseFloat(total) || 0,
+        total: parseFloat(total || '0') || 0,
         currency,
         date,
         items,

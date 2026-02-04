@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { TamboComponent } from '@tambo-ai/react';
+import { withInteractable } from '@tambo-ai/react';
 
 // Import domain components
 import { EventToCalendar } from '../components/domain/EventToCalendar';
@@ -9,9 +10,9 @@ import { NoteToFlashcards } from '../components/domain/NoteToFlashcards';
 import { GenericContent } from '../components/domain/GenericContent';
 
 // Component schemas using Zod
-const eventSchema = z.object({
+export const eventSchema = z.object({
   title: z.string().describe('Event title or name'),
-  date: z.string().optional().describe('Event date'),
+  date: z.string().optional().describe('Event date in readable format'),
   time: z.string().optional().describe('Event time'),
   location: z.string().optional().describe('Event venue or address'),
   description: z.string().optional().describe('Additional event details'),
@@ -19,7 +20,7 @@ const eventSchema = z.object({
   url: z.string().optional().describe('Event URL'),
 });
 
-const checklistSchema = z.object({
+export const checklistSchema = z.object({
   title: z.string().optional().describe('List title'),
   items: z.array(z.object({
     text: z.string().describe('Task description'),
@@ -29,7 +30,7 @@ const checklistSchema = z.object({
   dueDate: z.string().optional().describe('Overall due date'),
 });
 
-const receiptSchema = z.object({
+export const receiptSchema = z.object({
   merchant: z.string().describe('Store or vendor name'),
   total: z.number().describe('Total amount'),
   currency: z.string().default('USD').describe('Currency code'),
@@ -43,7 +44,7 @@ const receiptSchema = z.object({
   paymentMethod: z.string().optional(),
 });
 
-const flashcardsSchema = z.object({
+export const flashcardsSchema = z.object({
   topic: z.string().optional().describe('Subject or topic'),
   cards: z.array(z.object({
     front: z.string().describe('Question or prompt'),
@@ -53,10 +54,78 @@ const flashcardsSchema = z.object({
   source: z.string().optional().describe('Source reference'),
 });
 
-const genericSchema = z.object({
+export const genericSchema = z.object({
   extractedText: z.string().optional().describe('Text extracted from image'),
   summary: z.string().optional().describe('Content summary'),
   suggestedActions: z.array(z.string()).optional(),
+});
+
+/**
+ * Create interactable versions of domain components
+ * These can be pre-placed in UI and updated via conversation
+ */
+export const InteractableEvent = withInteractable(EventToCalendar, {
+  componentName: 'EventToCalendar',
+  description: 'An event component showing title, date, time, location. User can ask to change the date, time, location, or other details through conversation.',
+  propsSchema: eventSchema,
+  stateSchema: z.object({
+    title: z.string(),
+    date: z.string(),
+    time: z.string(),
+    location: z.string(),
+    description: z.string(),
+  }),
+});
+
+export const InteractableChecklist = withInteractable(ChecklistToTasks, {
+  componentName: 'ChecklistToTasks',
+  description: 'A checklist/task list component. User can ask to add, remove, complete items, or change the title through conversation.',
+  propsSchema: checklistSchema,
+  stateSchema: z.object({
+    title: z.string(),
+    items: z.array(z.object({
+      text: z.string(),
+      completed: z.boolean(),
+    })),
+    dueDate: z.string(),
+  }),
+});
+
+export const InteractableReceipt = withInteractable(ReceiptToExpense, {
+  componentName: 'ReceiptToExpense',
+  description: 'A receipt/expense component showing merchant, total, date, category. User can ask to change the amount, category, or date through conversation.',
+  propsSchema: receiptSchema,
+  stateSchema: z.object({
+    merchant: z.string(),
+    total: z.string(),
+    currency: z.string(),
+    date: z.string(),
+    category: z.string(),
+  }),
+});
+
+export const InteractableFlashcards = withInteractable(NoteToFlashcards, {
+  componentName: 'NoteToFlashcards',
+  description: 'A flashcards component for studying. User can ask to add, edit, or remove cards through conversation.',
+  propsSchema: flashcardsSchema,
+  stateSchema: z.object({
+    topic: z.string(),
+    cards: z.array(z.object({
+      front: z.string(),
+      back: z.string(),
+    })),
+  }),
+});
+
+export const InteractableGeneric = withInteractable(GenericContent, {
+  componentName: 'GenericContent',
+  description: 'Generic content display for unclassified screenshots. Shows extracted text and summary.',
+  propsSchema: genericSchema,
+  stateSchema: z.object({
+    extractedText: z.string(),
+    summary: z.string(),
+    selectedAction: z.string(),
+  }),
 });
 
 /**
@@ -66,25 +135,25 @@ const genericSchema = z.object({
 export const tamboComponents: TamboComponent[] = [
   {
     name: 'EventToCalendar',
-    description: 'Renders event information extracted from screenshots of flyers, posters, or invitations. Provides calendar integration. Use when the user has a screenshot of an event, concert, meeting, or invitation.',
+    description: 'Renders event information extracted from screenshots of flyers, posters, or invitations. Provides calendar integration. Use when the user has a screenshot of an event, concert, meeting, or invitation. Can update title, date, time, location, description.',
     component: EventToCalendar,
     propsSchema: eventSchema,
   },
   {
     name: 'ChecklistToTasks',
-    description: 'Converts handwritten or printed checklists into structured task items with completion tracking. Use when the user has a screenshot of a todo list, shopping list, or checklist.',
+    description: 'Converts handwritten or printed checklists into structured task items with completion tracking. Use when the user has a screenshot of a todo list, shopping list, or checklist. Can add, remove, or update items.',
     component: ChecklistToTasks,
     propsSchema: checklistSchema,
   },
   {
     name: 'ReceiptToExpense',
-    description: 'Extracts merchant, amount, date, and line items from receipt screenshots for expense tracking. Use when the user has a screenshot of a receipt, invoice, or bill.',
+    description: 'Extracts merchant, amount, date, and line items from receipt screenshots for expense tracking. Use when the user has a screenshot of a receipt, invoice, or bill. Can update merchant, total, date, category.',
     component: ReceiptToExpense,
     propsSchema: receiptSchema,
   },
   {
     name: 'NoteToFlashcards',
-    description: 'Generates flashcards from study notes, diagrams, or educational content. Use when the user has a screenshot of study materials, lecture notes, or educational content.',
+    description: 'Generates flashcards from study notes, diagrams, or educational content. Use when the user has a screenshot of study materials, lecture notes, or educational content. Can add, edit, or remove cards.',
     component: NoteToFlashcards,
     propsSchema: flashcardsSchema,
   },
@@ -108,4 +177,18 @@ export function getComponentForType(classificationType: string): string {
     unknown: 'GenericContent',
   };
   return typeToComponent[classificationType] || 'GenericContent';
+}
+
+/**
+ * Get the interactable component for a classification type
+ */
+export function getInteractableForType(classificationType: string) {
+  const typeToInteractable: Record<string, typeof InteractableEvent | typeof InteractableChecklist | typeof InteractableReceipt | typeof InteractableFlashcards | typeof InteractableGeneric> = {
+    event: InteractableEvent,
+    checklist: InteractableChecklist,
+    receipt: InteractableReceipt,
+    note: InteractableFlashcards,
+    unknown: InteractableGeneric,
+  };
+  return typeToInteractable[classificationType] || InteractableGeneric;
 }
