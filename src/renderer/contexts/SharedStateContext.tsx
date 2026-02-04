@@ -7,6 +7,7 @@ import type { WindowInfo, WindowType } from '../../shared/types';
 export interface SharedState {
   screenshotPath?: string;
   analysis?: unknown;
+  activeWindowId?: number;
   [key: string]: unknown;
 }
 
@@ -84,6 +85,24 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, ...partial }));
     window.auriAPI?.state?.update(partial);
   }, []);
+
+  // Publish focus changes so other windows can collapse their chat UIs.
+  useEffect(() => {
+    const windowId = windowContext.windowInfo?.id;
+    if (!windowId) return;
+
+    const onFocus = () => {
+      updateState({ activeWindowId: windowId });
+    };
+
+    window.addEventListener('focus', onFocus);
+    if (typeof document !== 'undefined' && document.hasFocus()) {
+      onFocus();
+    }
+    return () => {
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [updateState, windowContext.windowInfo?.id]);
 
   // Spawn a new window
   const spawnWindow = useCallback(async (type: WindowType, data?: unknown): Promise<number | null> => {

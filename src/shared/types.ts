@@ -17,6 +17,8 @@ export interface AnalysisResult {
   component: string;
   props: Record<string, unknown>;
   suggestedActions: Action[];
+  /** Optional set of related follow-up tasks to show as "Next steps" buttons. */
+  nextSteps?: NextStep[];
   /** Natural language message describing the analysis - used as initial Tambo message */
   message: string;
 }
@@ -27,6 +29,43 @@ export interface Action {
   label: string;
   type: 'primary' | 'secondary';
 }
+
+export type NextStep =
+  | {
+      id: string;
+      label: string;
+      kind: 'action';
+      actionId:
+        | 'calendar:create'
+        | 'tasks:create'
+        | 'expense:log'
+        | 'flashcards:export'
+        | 'maps:open'
+        | 'copy'
+        | 'search';
+      payload?: unknown;
+    }
+  | {
+      id: string;
+      label: string;
+      kind: 'ui';
+      uiType: 'map';
+      data: {
+        destination: string;
+        destinationCoords?: LatLng;
+        eventTitle?: string;
+        eventDate?: string;
+        eventTime?: string;
+      };
+    }
+  | {
+      id: string;
+      label: string;
+      kind: 'ui';
+      uiType: 'tambo';
+      title?: string;
+      instruction: string;
+    };
 
 // IPC response wrapper
 export interface IPCResponse<T = unknown> {
@@ -46,7 +85,14 @@ export type OverlayStatus =
   | 'error';
 
 // Window types supported by Auri
-export type WindowType = 'overlay' | 'chat' | 'map' | 'debug';
+export type WindowType = 'overlay' | 'chat' | 'map' | 'ui' | 'debug';
+
+export interface UIWindowData {
+  title?: string;
+  instruction: string;
+  seedAnalysis?: AnalysisResult;
+  screenshotPath?: string;
+}
 
 // Window info passed to renderer
 export interface WindowInfo {

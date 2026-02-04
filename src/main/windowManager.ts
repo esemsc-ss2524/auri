@@ -5,7 +5,7 @@ import path from 'path';
 const isDev = process.env.NODE_ENV === 'development' || !require('electron').app.isPackaged;
 
 // Window types supported by Auri
-export type WindowType = 'overlay' | 'chat' | 'map' | 'debug';
+export type WindowType = 'overlay' | 'chat' | 'map' | 'ui' | 'debug';
 
 export interface ManagedWindow {
   id: number;
@@ -31,6 +31,7 @@ const WINDOW_DEFAULTS: Record<WindowType, { width: number; height: number }> = {
   overlay: { width: 720, height: 480 },
   chat: { width: 320, height: 500 },
   map: { width: 500, height: 400 },
+  ui: { width: 640, height: 480 },
   debug: { width: 400, height: 300 },
 };
 
@@ -342,6 +343,8 @@ export class WindowManager {
         return '#/chat';
       case 'map':
         return '#/map';
+      case 'ui':
+        return '#/ui';
       case 'debug':
         return '#/debug';
       default:

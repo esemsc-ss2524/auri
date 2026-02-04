@@ -1,6 +1,28 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import fs from 'fs/promises';
 import path from 'path';
+import type { NextStep } from '../../shared/types';
+
+const NEXT_STEP_ACTION_IDS = [
+  'calendar:create',
+  'tasks:create',
+  'expense:log',
+  'flashcards:export',
+  'maps:open',
+  'copy',
+  'search',
+] as const;
+
+const NEXT_STEP_UI_TYPES = ['map', 'tambo'] as const;
+
+const NEXT_STEP_TAMBO_COMPONENTS = [
+  'EventToCalendar',
+  'ChecklistToTasks',
+  'ReceiptToExpense',
+  'NoteToFlashcards',
+  'JourneyPlanner',
+  'GenericContent',
+] as const;
 
 /**
  * Classification types for screenshots
@@ -37,6 +59,7 @@ export interface AnalysisResult {
   component: ComponentType;
   props: Record<string, unknown>;
   suggestedActions: SuggestedAction[];
+  nextSteps?: NextStep[];
   rawText?: string;
   /** Natural language message describing the analysis - used as initial Tambo message */
   message: string;
@@ -102,7 +125,23 @@ export class LLMService {
 
       // Parse the JSON response
       const parsed = this.parseResponse(text);
-      return parsed;
+
+      let nextSteps: NextStep[] | undefined;
+      const enableNextSteps = process.env.AURI_ENABLE_NEXT_STEPS !== 'false'
+        && process.env.AURI_ENABLE_NEXT_STEPS !== '0';
+
+      if (enableNextSteps) {
+        try {
+          nextSteps = await this.suggestNextSteps(parsed);
+        } catch (error) {
+          console.warn('Next-step suggestion failed:', error);
+        }
+      }
+
+      return {
+        ...parsed,
+        nextSteps,
+      };
 
     } catch (error) {
       console.error('Gemini analysis error:', error);
@@ -270,6 +309,352 @@ For GenericContent:
         message: "I found some content in your screenshot. You can copy the text or let me know what you'd like to do with it.",
       };
     }
+  }
+
+  private async suggestNextSteps(analysis: AnalysisResult): Promise<NextStep[]> {
+    const model = this.genAI.getGenerativeModel({ model: this.modelName });
+    const prompt = this.buildNextStepsPrompt(analysis);
+
+    const result = await model.generateContent({
+      contents: [{
+        role: 'user',
+        parts: [{ text: prompt }],
+      }],
+      generationConfig: {
+        maxOutputTokens: 300,
+        temperature: 0.3,
+      },
+    });
+
+    const text = result.response.text();
+    return this.parseNextStepsResponse(text, analysis);
+  }
+
+  private buildNextStepsPrompt(analysis: AnalysisResult): string {
+    const capabilityManifest = {
+      actions: NEXT_STEP_ACTION_IDS,
+      ui: NEXT_STEP_UI_TYPES,
+      tamboComponents: NEXT_STEP_TAMBO_COMPONENTS,
+    };
+
+    return `You are planning follow-up "Next steps" buttons for a screenshot assistant.
+
+You must only suggest tasks that are executable with the provided capabilities.
+
+CAPABILITIES (choose only from these):
+${JSON.stringify(capabilityManifest, null, 2)}
+
+SCREENSHOT ANALYSIS (ground your suggestions in this data):
+${JSON.stringify({
+  classification: analysis.classification,
+  props: (() => {
+    const getStringProp = (key: string): string | undefined => {
+      const value = analysis.props[key];
+      return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+    };
+
+    const rawProps = {
+      title: getStringProp('title'),
+      location: getStringProp('location'),
+      merchant: getStringProp('merchant'),
+      topic: getStringProp('topic'),
+      date: getStringProp('date'),
+      time: getStringProp('time'),
+    };
+
+    const compact: Record<string, string> = {};
+    for (const [k, v] of Object.entries(rawProps)) {
+      if (v) compact[k] = v;
+    }
+    return compact;
+  })(),
+}, null, 2)}
+
+Rules:
+- Return 2-3 next steps.
+- Each step must be one of:
+  - kind=action: an executable actionId from capabilities.actions
+  - kind=ui + uiType=map: open a journey planner window. Only include if you have a non-empty destination.
+  - kind=ui + uiType=tambo: open a new UI window where Tambo generates a UI from registered components.
+- Keep labels short and user-friendly.
+- Never invent new actionIds.
+- Respond with ONLY valid JSON (no markdown, no explanation).
+
+Output format:
+{
+  "nextSteps": [
+    {
+      "id": "short_id",
+      "label": "Button label",
+      "kind": "action",
+      "actionId": "search",
+      "payload": { "text": "..." }
+    },
+    {
+      "id": "short_id",
+      "label": "Plan journey",
+      "kind": "ui",
+      "uiType": "map",
+      "data": { "destination": "..." }
+    },
+    {
+      "id": "short_id",
+      "label": "Share",
+      "kind": "ui",
+      "uiType": "tambo",
+      "title": "Share",
+      "instruction": "Build a share UI for this content..."
+    }
+  ]
+}`;
+  }
+
+  private parseNextStepsResponse(text: string, analysis: AnalysisResult): NextStep[] {
+    let jsonStr = text.trim();
+
+    if (jsonStr.startsWith('```json')) {
+      jsonStr = jsonStr.slice(7);
+    } else if (jsonStr.startsWith('```')) {
+      jsonStr = jsonStr.slice(3);
+    }
+    if (jsonStr.endsWith('```')) {
+      jsonStr = jsonStr.slice(0, -3);
+    }
+    jsonStr = jsonStr.trim();
+
+    const tryParse = (source: string): { nextSteps?: unknown } | null => {
+      try {
+        return JSON.parse(source) as { nextSteps?: unknown };
+      } catch {
+        return null;
+      }
+    };
+
+    const parsedWhole = tryParse(jsonStr);
+    if (parsedWhole) {
+      const rawSteps = Array.isArray(parsedWhole.nextSteps) ? parsedWhole.nextSteps : [];
+      const normalized = this.normalizeNextSteps(rawSteps, analysis);
+      return normalized.length > 0 ? normalized : this.getFallbackNextSteps(analysis);
+    }
+
+    const start = jsonStr.indexOf('{');
+    const end = jsonStr.lastIndexOf('}');
+    if (start === -1 || end === -1 || end <= start) {
+      console.warn('No JSON object found in next steps response');
+      return this.getFallbackNextSteps(analysis);
+    }
+
+    const candidate = jsonStr.slice(start, end + 1);
+
+    const parsed = tryParse(candidate);
+    if (!parsed) {
+      console.warn('Failed to parse next steps JSON candidate:', candidate.slice(0, 500));
+      return this.getFallbackNextSteps(analysis);
+    }
+
+    const rawSteps = Array.isArray(parsed.nextSteps) ? parsed.nextSteps : [];
+    const normalized = this.normalizeNextSteps(rawSteps, analysis);
+    return normalized.length > 0 ? normalized : this.getFallbackNextSteps(analysis);
+  }
+
+  private sanitizeNextStepPayload(value: unknown, depth = 0): unknown {
+    if (depth > 4) return undefined;
+    if (value === null) return null;
+    if (typeof value === 'number' || typeof value === 'boolean') return value;
+    if (typeof value === 'string') return value.slice(0, 512);
+
+    if (Array.isArray(value)) {
+      const out = value.slice(0, 20)
+        .map((item) => this.sanitizeNextStepPayload(item, depth + 1))
+        .filter((item) => item !== undefined);
+      return out.length > 0 ? out : undefined;
+    }
+
+    if (typeof value === 'object') {
+      const obj = value as Record<string, unknown>;
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(obj).slice(0, 30)) {
+        const sanitized = this.sanitizeNextStepPayload(v, depth + 1);
+        if (sanitized !== undefined) {
+          out[k] = sanitized;
+        }
+      }
+      return Object.keys(out).length > 0 ? out : undefined;
+    }
+
+    return undefined;
+  }
+
+  private buildCopyTextFromAnalysis(analysis: AnalysisResult): string {
+    const getStringProp = (key: string): string | undefined => {
+      const value = analysis.props[key];
+      return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+    };
+
+    const rawDetails = {
+      title: getStringProp('title'),
+      location: getStringProp('location'),
+      date: getStringProp('date'),
+      time: getStringProp('time'),
+      merchant: getStringProp('merchant'),
+      topic: getStringProp('topic'),
+    };
+
+    const nonEmptyDetails: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(rawDetails)) {
+      if (v != null && String(v).trim()) {
+        nonEmptyDetails[k] = v;
+      }
+    }
+
+    const details = this.sanitizeNextStepPayload(nonEmptyDetails) ?? {};
+
+    const json = JSON.stringify(details ?? {}, null, 2);
+    const message = analysis.message?.trim();
+    const combined = message ? `${message}\n\n${json}` : json;
+    return combined.slice(0, 2000);
+  }
+
+  private normalizeNextSteps(rawSteps: unknown[], analysis: AnalysisResult): NextStep[] {
+    type ActionNextStep = Extract<NextStep, { kind: 'action' }>;
+    type ActionId = ActionNextStep['actionId'];
+
+    const allowedActionIds = new Set<ActionId>(NEXT_STEP_ACTION_IDS);
+
+    const asNonEmptyString = (value: unknown): string | null => {
+      if (typeof value !== 'string') return null;
+      const trimmed = value.trim();
+      return trimmed ? trimmed : null;
+    };
+
+    const steps: NextStep[] = [];
+
+    for (let i = 0; i < rawSteps.length; i += 1) {
+      const rawEntry = rawSteps[i];
+      if (!rawEntry || typeof rawEntry !== 'object') continue;
+      const raw = rawEntry as Record<string, unknown>;
+      const kind = raw.kind;
+      const id = asNonEmptyString(raw.id) || `next-${i + 1}`;
+      const label = asNonEmptyString(raw.label) || 'Next step';
+
+      if (kind === 'action') {
+        const actionIdRaw = asNonEmptyString(raw.actionId);
+        if (!actionIdRaw || !allowedActionIds.has(actionIdRaw as ActionId)) continue;
+        steps.push({
+          id,
+          label,
+          kind: 'action',
+          actionId: actionIdRaw as ActionId,
+          payload: raw.payload ? this.sanitizeNextStepPayload(raw.payload) : undefined,
+        });
+        continue;
+      }
+
+      if (kind === 'ui') {
+        const uiType = asNonEmptyString(raw.uiType);
+
+        if (uiType === 'map') {
+          const data = (raw.data ?? {}) as Record<string, unknown>;
+          const destination = asNonEmptyString(data.destination)
+            || asNonEmptyString((analysis.props as { location?: unknown } | undefined)?.location);
+          if (!destination) continue;
+
+          steps.push({
+            id,
+            label,
+            kind: 'ui',
+            uiType: 'map',
+            data: {
+              destination,
+              eventTitle: asNonEmptyString(data.eventTitle) || undefined,
+              eventDate: asNonEmptyString(data.eventDate) || undefined,
+              eventTime: asNonEmptyString(data.eventTime) || undefined,
+            },
+          });
+          continue;
+        }
+
+        if (uiType === 'tambo') {
+          const instruction = asNonEmptyString(raw.instruction);
+          if (!instruction) continue;
+          const title = asNonEmptyString(raw.title) || undefined;
+
+          steps.push({
+            id,
+            label,
+            kind: 'ui',
+            uiType: 'tambo',
+            title,
+            instruction,
+          });
+          continue;
+        }
+      }
+    }
+
+    return steps.slice(0, 3);
+  }
+
+  private getFallbackNextSteps(analysis: AnalysisResult): NextStep[] {
+    const getStringProp = (key: string): string | undefined => {
+      const value = analysis.props[key];
+      return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+    };
+
+    const title = getStringProp('title');
+    const location = getStringProp('location');
+    const merchant = getStringProp('merchant');
+    const topic = getStringProp('topic');
+
+    const steps: NextStep[] = [];
+
+    if (analysis.classification.type === 'event' && location) {
+      steps.push({
+        id: 'journey-plan',
+        label: 'Plan journey',
+        kind: 'ui',
+        uiType: 'map',
+        data: {
+          destination: location,
+          eventTitle: title,
+          eventDate: getStringProp('date'),
+          eventTime: getStringProp('time'),
+        },
+      });
+
+      steps.push({
+        id: 'open-directions',
+        label: 'Open directions',
+        kind: 'action',
+        actionId: 'maps:open',
+        payload: {
+          destination: location,
+        },
+      });
+    }
+
+    const searchText = title || merchant || topic;
+    if (searchText) {
+      steps.push({
+        id: 'search',
+        label: 'Search the web',
+        kind: 'action',
+        actionId: 'search',
+        payload: { text: searchText },
+      });
+    }
+
+    if (steps.length === 0) {
+      steps.push({
+        id: 'copy-details',
+        label: 'Copy details',
+        kind: 'action',
+        actionId: 'copy',
+        payload: { text: this.buildCopyTextFromAnalysis(analysis) },
+      });
+    }
+
+    return steps.slice(0, 3);
   }
 
   /**

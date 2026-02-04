@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { TamboProvider, useTamboThreadInput, useTamboThread } from '@tambo-ai/react';
 import type { ContextHelpers } from '@tambo-ai/react';
-import type { ScreenshotData, OverlayStatus, AnalysisResult } from '../shared/types';
+import type { ScreenshotData, OverlayStatus, AnalysisResult, NextStep, UIWindowData } from '../shared/types';
 import {
   tamboComponents,
   InteractableEvent,
@@ -12,6 +12,8 @@ import {
 } from './tambo/registry';
 import { TamboRenderer } from './components/TamboRenderer';
 import { MapWindow } from './windows/MapWindow';
+import { UIWindow } from './windows/UIWindow';
+import { useSharedState } from './contexts/SharedStateContext';
 
 // Tambo API key from environment (injected via preload or vite env)
 const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_TAMBO_API_KEY || '';
@@ -25,16 +27,20 @@ const EMPTY_CONTEXT_HELPERS: ContextHelpers = {};
 /**
  * Minimized chat input for refinements
  */
-function RefinementChat() {
+function RefinementChat({
+  nextSteps,
+  onNextStep,
+}: {
+  nextSteps?: NextStep[];
+  onNextStep: (step: NextStep) => void;
+}) {
   const { value, setValue, submit, isPending } = useTamboThreadInput();
   const { thread } = useTamboThread();
-  const [isExpanded, setIsExpanded] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (value.trim() && !isPending) {
       submit();
-      setIsExpanded(true); // Expand to show response
     }
   };
 
@@ -54,6 +60,25 @@ function RefinementChat() {
       <div className="chat-header">
         <span>Chat to refine</span>
       </div>
+
+      {Array.isArray(nextSteps) && nextSteps.length > 0 && (
+        <div className="next-steps">
+          <div className="next-steps-title">Next steps</div>
+          <div className="next-steps-buttons">
+            {nextSteps.slice(0, 3).map((step) => (
+              <button
+                key={step.id}
+                type="button"
+                className="next-step-btn"
+                onClick={() => onNextStep(step)}
+                disabled={isPending}
+              >
+                {step.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Conversation history - always present to push input to bottom */}
       <div className="chat-history">
@@ -177,6 +202,8 @@ function OverlayApp() {
   const [error, setError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
+  const { state: sharedState, windowContext } = useSharedState();
+
   useEffect(() => {
     console.log('App mounted, checking for auriAPI...');
 
@@ -284,6 +311,90 @@ function OverlayApp() {
       setError(err instanceof Error ? err.message : 'Unknown error');
       setStatus('error');
     }
+  };
+
+  const handleNextStep = async (step: NextStep) => {
+    if (!window.auriAPI) return;
+
+    if (step.kind === 'action') {
+      const getStringProp = (key: string): string | undefined => {
+        const value = (analysis?.props as Record<string, unknown> | undefined)?.[key];
+        return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+      };
+
+      const title = getStringProp('title');
+      const merchant = getStringProp('merchant');
+      const topic = getStringProp('topic');
+      const location = getStringProp('location');
+      const fallbackText = title || merchant || topic || analysis?.message;
+
+      const defaultPayloadForAction = () => {
+        switch (step.actionId) {
+          case 'search':
+            return { text: fallbackText || '' };
+          case 'copy':
+            return {
+              text: JSON.stringify(
+                {
+                  title,
+                  location,
+                  merchant,
+                  topic,
+                  date: getStringProp('date'),
+                  time: getStringProp('time'),
+                },
+                null,
+                2,
+              ).slice(0, 2000),
+            };
+          case 'maps:open':
+            return { destination: location || '' };
+          case 'calendar:create':
+          case 'tasks:create':
+          case 'expense:log':
+          case 'flashcards:export':
+            return analysis?.props;
+          default:
+            return undefined;
+        }
+      };
+
+      const actionPayload = step.payload ?? defaultPayloadForAction();
+      if (step.actionId === 'search') {
+        const text = typeof actionPayload === 'string'
+          ? actionPayload
+          : (actionPayload as { text?: unknown } | undefined)?.text;
+        if (typeof text !== 'string' || !text.trim()) {
+          setActionMessage('Nothing to search.');
+          return;
+        }
+      }
+
+      if (step.actionId === 'maps:open') {
+        const destination = typeof actionPayload === 'string'
+          ? actionPayload
+          : (actionPayload as { destination?: unknown } | undefined)?.destination;
+        if (typeof destination !== 'string' || !destination.trim()) {
+          setActionMessage('No destination found for maps.');
+          return;
+        }
+      }
+
+      await handleAction(step.actionId, actionPayload);
+      return;
+    }
+
+    if (step.uiType === 'map') {
+      await window.auriAPI.window.spawn('map', step.data);
+      return;
+    }
+
+    await window.auriAPI.window.spawn('ui', {
+      title: step.title ?? step.label,
+      instruction: step.instruction,
+      seedAnalysis: analysis ?? undefined,
+      screenshotPath: screenshot?.path,
+    } satisfies UIWindowData);
   };
 
   // Create context helpers to pass Gemini analysis to Tambo
@@ -394,6 +505,11 @@ function OverlayApp() {
   // Render with Tambo when API key is available
   // Layout: Horizontal - component on left, chat on right
   if (TAMBO_ENABLED) {
+    const windowId = windowContext.windowInfo?.id;
+    const activeWindowId = sharedState.activeWindowId;
+    const isFocused = typeof document !== 'undefined' && document.hasFocus();
+    const isActive = isFocused || !activeWindowId || !windowId || activeWindowId === windowId;
+
     return (
       <TamboProvider
         apiKey={TAMBO_API_KEY}
@@ -411,9 +527,11 @@ function OverlayApp() {
             </main>
 
             {/* Right side - chat panel */}
-            <aside className="chat-panel">
-              <RefinementChat />
-            </aside>
+            {isActive && (
+              <aside className="chat-panel">
+                <RefinementChat nextSteps={analysis.nextSteps} onNextStep={handleNextStep} />
+              </aside>
+            )}
           </div>
 
           <footer className="overlay-footer">
@@ -461,6 +579,10 @@ export function App() {
 
   if (hash.startsWith('#/map')) {
     return <MapWindow />;
+  }
+
+  if (hash.startsWith('#/ui')) {
+    return <UIWindow />;
   }
 
   return <OverlayApp />;
