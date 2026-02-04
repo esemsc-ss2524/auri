@@ -4,6 +4,8 @@ import type { Action, LatLng, RouteMode, RouteResult } from '../../../shared/typ
 
 type TravelMode = RouteMode;
 
+let journeyPlannerInstanceCounter = 0;
+
 export interface JourneyPlannerProps {
   destination: string;
   destinationCoords?: LatLng;
@@ -126,7 +128,8 @@ export function JourneyPlanner({
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
       return crypto.randomUUID();
     }
-    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    journeyPlannerInstanceCounter += 1;
+    return `jp-${journeyPlannerInstanceCounter}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   }, []);
 
   const [origin, setOrigin] = useState('');

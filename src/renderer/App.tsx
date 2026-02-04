@@ -443,9 +443,11 @@ function OverlayApp() {
 }
 
 function useHash() {
-  const [hash, setHash] = useState(() => window.location.hash);
+  const getHash = () => (typeof window !== 'undefined' ? window.location.hash : '');
+  const [hash, setHash] = useState(getHash);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     const onChange = () => setHash(window.location.hash);
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);

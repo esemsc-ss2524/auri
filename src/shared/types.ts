@@ -94,6 +94,10 @@ export interface RouteResult {
 export type RouteMode = 'driving' | 'transit' | 'walking';
 
 export interface MapsAPI {
+  /**
+   * Optional key used to correlate and cancel in-flight geocoding requests.
+   * If a new geocode request is made with the same `requestKey`, the previous one is aborted.
+   */
   geocode: (
     query: string,
     options?: { requestKey?: string }
