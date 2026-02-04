@@ -14,9 +14,9 @@ export interface OverlayWindow {
 export interface WindowManagerOptions {
   /** Maximum number of concurrent overlays (default: 3) */
   maxOverlays?: number;
-  /** Default overlay width (default: 360) */
+  /** Default overlay width (default: 720 for horizontal layout) */
   defaultWidth?: number;
-  /** Default overlay height (default: 420) */
+  /** Default overlay height (default: 480) */
   defaultHeight?: number;
 }
 
@@ -32,7 +32,7 @@ export class WindowManager {
     this.preloadPath = preloadPath;
     this.options = {
       maxOverlays: options.maxOverlays ?? 3,
-      defaultWidth: options.defaultWidth ?? 360,
+      defaultWidth: options.defaultWidth ?? 720,  // 2x width for horizontal layout
       defaultHeight: options.defaultHeight ?? 480,
     };
   }
