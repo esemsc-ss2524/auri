@@ -15,7 +15,7 @@ const initWindowManager = (): void => {
   const preloadPath = path.join(__dirname, 'preload.js');
   windowManager = new WindowManager(preloadPath, {
     maxOverlays: 3,
-    defaultWidth: 360,
+    defaultWidth: 600,
     defaultHeight: 480,
   });
 };
