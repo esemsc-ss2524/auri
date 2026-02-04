@@ -44,23 +44,35 @@ export type OverlayStatus =
   | 'success'
   | 'error';
 
-// Tambo local service status
-export interface TamboLocalStatus {
-  running: boolean;
-  ready: boolean;
-  apiUrl: string | null;
-  error: string | null;
+// Window types supported by Auri
+export type WindowType = 'overlay' | 'chat' | 'map' | 'debug';
+
+// Window info passed to renderer
+export interface WindowInfo {
+  id: number;
+  type: WindowType;
+  parentId?: number;
+  data?: unknown;
+  sharedState?: Record<string, unknown>;
 }
 
-// Tambo local management API
-export interface TamboAPI {
-  getStatus: () => Promise<TamboLocalStatus>;
-  start: () => Promise<IPCResponse>;
-  stop: () => Promise<IPCResponse>;
-  getLogs: () => Promise<string[]>;
-  isLocalEnabled: () => Promise<boolean>;
-  onStatusChange: (callback: (status: TamboLocalStatus) => void) => () => void;
-  onLog: (callback: (log: string) => void) => () => void;
+// Window management API
+export interface WindowAPI {
+  spawn: (type: WindowType, data?: unknown) => Promise<IPCResponse<{ windowId: number }>>;
+  close: (windowId?: number) => void;
+  resize: (width: number, height: number) => void;
+  getInfo: () => Promise<WindowInfo | null>;
+  sendTo: (targetId: number, channel: string, data: unknown) => void;
+  broadcast: (channel: string, data: unknown) => void;
+  onMessage: (channel: string, callback: (data: unknown) => void) => () => void;
+  onInit: (callback: (info: WindowInfo) => void) => () => void;
+}
+
+// Shared state management API
+export interface StateAPI {
+  get: () => Promise<Record<string, unknown>>;
+  update: (partial: Record<string, unknown>) => void;
+  onUpdate: (callback: (state: Record<string, unknown>) => void) => () => void;
 }
 
 // Auri API exposed to renderer via preload
@@ -71,7 +83,8 @@ export interface AuriAPI {
   analyzeScreenshot: (path: string) => Promise<IPCResponse<AnalysisResult>>;
   executeAction: (type: string, payload: unknown) => Promise<IPCResponse>;
   getVersion: () => Promise<string>;
-  tambo: TamboAPI;
+  window: WindowAPI;
+  state: StateAPI;
 }
 
 // Extend Window interface for TypeScript

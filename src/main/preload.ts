@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron';
-import type { ScreenshotData, IPCResponse, AnalysisResult, AuriAPI, TamboLocalStatus } from '../shared/types';
+import type { ScreenshotData, IPCResponse, AnalysisResult, AuriAPI, WindowInfo, WindowType } from '../shared/types';
 
 const auriAPI: AuriAPI = {
   // Screenshot events - listen for new screenshots
@@ -8,7 +8,6 @@ const auriAPI: AuriAPI = {
       callback(data);
     };
     ipcRenderer.on('screenshot:new', handler);
-    // Return cleanup function
     return () => {
       ipcRenderer.removeListener('screenshot:new', handler);
     };
@@ -39,52 +38,81 @@ const auriAPI: AuriAPI = {
     return ipcRenderer.invoke('app:version');
   },
 
-  // Tambo local management
-  tambo: {
-    // Get current status
-    getStatus: (): Promise<TamboLocalStatus> => {
-      return ipcRenderer.invoke('tambo:status');
+  // Window management APIs
+  window: {
+    // Spawn a new child window
+    spawn: (type: WindowType, data?: unknown): Promise<IPCResponse<{ windowId: number }>> => {
+      return ipcRenderer.invoke('window:spawn', { type, data });
     },
 
-    // Start local Tambo
-    start: (): Promise<IPCResponse> => {
-      return ipcRenderer.invoke('tambo:start');
+    // Close current or specific window
+    close: (windowId?: number) => {
+      ipcRenderer.send('window:close', windowId);
     },
 
-    // Stop local Tambo
-    stop: (): Promise<IPCResponse> => {
-      return ipcRenderer.invoke('tambo:stop');
+    // Resize current window
+    resize: (width: number, height: number) => {
+      ipcRenderer.send('window:resize', { width, height });
     },
 
-    // Get recent logs
-    getLogs: (): Promise<string[]> => {
-      return ipcRenderer.invoke('tambo:logs');
+    // Get info about current window
+    getInfo: (): Promise<WindowInfo | null> => {
+      return ipcRenderer.invoke('window:getInfo');
     },
 
-    // Check if local Tambo is enabled
-    isLocalEnabled: (): Promise<boolean> => {
-      return ipcRenderer.invoke('tambo:isLocalEnabled');
+    // Send message to a specific window
+    sendTo: (targetId: number, channel: string, data: unknown) => {
+      ipcRenderer.send('window:sendTo', { targetId, channel, data });
     },
 
-    // Subscribe to status changes
-    onStatusChange: (callback: (status: TamboLocalStatus) => void) => {
-      const handler = (_event: IpcRendererEvent, status: TamboLocalStatus) => {
-        callback(status);
+    // Broadcast message to all windows
+    broadcast: (channel: string, data: unknown) => {
+      ipcRenderer.send('window:broadcast', { channel, data });
+    },
+
+    // Listen for messages from other windows
+    onMessage: (channel: string, callback: (data: unknown) => void) => {
+      const handler = (_event: IpcRendererEvent, data: unknown) => {
+        callback(data);
       };
-      ipcRenderer.on('tambo:statusChange', handler);
+      ipcRenderer.on(channel, handler);
       return () => {
-        ipcRenderer.removeListener('tambo:statusChange', handler);
+        ipcRenderer.removeListener(channel, handler);
       };
     },
 
-    // Subscribe to logs
-    onLog: (callback: (log: string) => void) => {
-      const handler = (_event: IpcRendererEvent, log: string) => {
-        callback(log);
+    // Listen for window init
+    onInit: (callback: (info: WindowInfo) => void) => {
+      const handler = (_event: IpcRendererEvent, info: WindowInfo) => {
+        callback(info);
       };
-      ipcRenderer.on('tambo:log', handler);
+      ipcRenderer.on('window:init', handler);
       return () => {
-        ipcRenderer.removeListener('tambo:log', handler);
+        ipcRenderer.removeListener('window:init', handler);
+      };
+    },
+  },
+
+  // Shared state management
+  state: {
+    // Get current shared state
+    get: (): Promise<Record<string, unknown>> => {
+      return ipcRenderer.invoke('state:get');
+    },
+
+    // Update shared state (broadcasts to all windows)
+    update: (partial: Record<string, unknown>) => {
+      ipcRenderer.send('state:update', partial);
+    },
+
+    // Subscribe to state updates
+    onUpdate: (callback: (state: Record<string, unknown>) => void) => {
+      const handler = (_event: IpcRendererEvent, state: Record<string, unknown>) => {
+        callback(state);
+      };
+      ipcRenderer.on('state:update', handler);
+      return () => {
+        ipcRenderer.removeListener('state:update', handler);
       };
     },
   },

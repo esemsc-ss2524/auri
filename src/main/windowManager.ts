@@ -1,13 +1,19 @@
-import { BrowserWindow, screen } from 'electron';
+import { BrowserWindow, screen, ipcMain } from 'electron';
 import path from 'path';
 
 // Determine if we're in development mode
 const isDev = process.env.NODE_ENV === 'development' || !require('electron').app.isPackaged;
 
-export interface OverlayWindow {
+// Window types supported by Auri
+export type WindowType = 'overlay' | 'chat' | 'map' | 'debug';
+
+export interface ManagedWindow {
   id: number;
+  type: WindowType;
   window: BrowserWindow;
-  screenshotPath: string;
+  parentId?: number;
+  screenshotPath?: string;
+  data?: unknown;
   createdAt: number;
 }
 
@@ -20,33 +26,129 @@ export interface WindowManagerOptions {
   defaultHeight?: number;
 }
 
+// Default sizes for different window types
+const WINDOW_DEFAULTS: Record<WindowType, { width: number; height: number }> = {
+  overlay: { width: 720, height: 480 },
+  chat: { width: 320, height: 500 },
+  map: { width: 500, height: 400 },
+  debug: { width: 400, height: 300 },
+};
+
 /**
- * Manages overlay windows for screenshot processing
+ * Shared state that can be synced across windows
+ */
+export interface SharedState {
+  analysis?: unknown;
+  screenshotPath?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Enhanced window manager supporting multiple window types,
+ * parent-child relationships, and inter-window communication.
  */
 export class WindowManager {
-  private overlays: Map<number, OverlayWindow> = new Map();
+  private windows: Map<number, ManagedWindow> = new Map();
   private options: Required<WindowManagerOptions>;
   private preloadPath: string;
+  private sharedState: SharedState = {};
 
   constructor(preloadPath: string, options: WindowManagerOptions = {}) {
     this.preloadPath = preloadPath;
     this.options = {
       maxOverlays: options.maxOverlays ?? 3,
-      defaultWidth: options.defaultWidth ?? 720,  // 2x width for horizontal layout
+      defaultWidth: options.defaultWidth ?? 720,
       defaultHeight: options.defaultHeight ?? 480,
     };
+
+    // Setup IPC handlers for window management
+    this.setupIPC();
   }
 
   /**
-   * Create a new overlay window for a screenshot
+   * Setup IPC handlers for window operations
+   */
+  private setupIPC(): void {
+    // Spawn a new window from renderer
+    ipcMain.handle('window:spawn', async (event, { type, data }: { type: WindowType; data?: unknown }) => {
+      const parentWindow = BrowserWindow.fromWebContents(event.sender);
+      if (!parentWindow) {
+        return { success: false, error: 'No parent window found' };
+      }
+
+      try {
+        const child = this.spawnChildWindow(parentWindow.id, type, data);
+        return { success: true, windowId: child.id };
+      } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : 'Failed to spawn window' };
+      }
+    });
+
+    // Send message to another window
+    ipcMain.on('window:sendTo', (event, { targetId, channel, data }: { targetId: number; channel: string; data: unknown }) => {
+      this.sendTo(targetId, channel, data);
+    });
+
+    // Broadcast to all windows
+    ipcMain.on('window:broadcast', (event, { channel, data }: { channel: string; data: unknown }) => {
+      const senderId = BrowserWindow.fromWebContents(event.sender)?.id;
+      this.broadcast(channel, data, senderId);
+    });
+
+    // Update shared state
+    ipcMain.on('state:update', (event, partialState: Partial<SharedState>) => {
+      this.updateSharedState(partialState);
+    });
+
+    // Get shared state
+    ipcMain.handle('state:get', () => {
+      return this.sharedState;
+    });
+
+    // Get window info
+    ipcMain.handle('window:getInfo', (event) => {
+      const window = BrowserWindow.fromWebContents(event.sender);
+      if (!window) return null;
+
+      const managed = this.windows.get(window.id);
+      if (!managed) return null;
+
+      return {
+        id: managed.id,
+        type: managed.type,
+        parentId: managed.parentId,
+        data: managed.data,
+      };
+    });
+
+    // Close window
+    ipcMain.on('window:close', (event, windowId?: number) => {
+      const targetId = windowId ?? BrowserWindow.fromWebContents(event.sender)?.id;
+      if (targetId) {
+        this.closeWindow(targetId);
+      }
+    });
+
+    // Resize window
+    ipcMain.on('window:resize', (event, { width, height }: { width: number; height: number }) => {
+      const window = BrowserWindow.fromWebContents(event.sender);
+      if (window && !window.isDestroyed()) {
+        window.setSize(width, height);
+      }
+    });
+  }
+
+  /**
+   * Create the main overlay window for a screenshot
    */
   createOverlay(screenshotPath: string): BrowserWindow {
     // Enforce max overlays limit - close oldest if at limit
-    if (this.overlays.size >= this.options.maxOverlays) {
-      const oldest = this.getOldestOverlay();
+    const overlays = this.getWindowsByType('overlay');
+    if (overlays.length >= this.options.maxOverlays) {
+      const oldest = overlays.sort((a, b) => a.createdAt - b.createdAt)[0];
       if (oldest) {
         console.log(`Max overlays reached, closing oldest: ${oldest.id}`);
-        this.closeOverlay(oldest.id);
+        this.closeWindow(oldest.id);
       }
     }
 
@@ -54,13 +156,12 @@ export class WindowManager {
     const cursorPoint = screen.getCursorScreenPoint();
     const display = screen.getDisplayNearestPoint(cursorPoint);
 
-    // Calculate position (offset from cursor, clamped to screen bounds)
+    // Calculate position
     const { defaultWidth, defaultHeight } = this.options;
     const offsetX = 20;
     const offsetY = 20;
     const padding = 20;
 
-    // Position to the right and below cursor, but clamp to screen
     let x = cursorPoint.x + offsetX;
     let y = cursorPoint.y + offsetY;
 
@@ -80,7 +181,7 @@ export class WindowManager {
       frame: false,
       transparent: true,
       alwaysOnTop: true,
-      resizable: false,
+      resizable: true,
       skipTaskbar: true,
       hasShadow: true,
       webPreferences: {
@@ -103,84 +204,252 @@ export class WindowManager {
         path: screenshotPath,
         timestamp: Date.now(),
       });
+
+      // Also send window init info
+      window.webContents.send('window:init', {
+        type: 'overlay',
+        id: window.id,
+        data: { screenshotPath },
+      });
     });
 
-    // Register keyboard shortcut to toggle DevTools
+    // Keyboard shortcuts
     window.webContents.on('before-input-event', (_event, input) => {
       if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) {
         window.webContents.toggleDevTools();
       }
-      // Close on Escape
       if (input.key === 'Escape') {
-        this.closeOverlay(window.id);
+        this.closeWindow(window.id);
       }
     });
 
-    // Track the overlay
-    const overlay: OverlayWindow = {
+    // Track the window
+    const managed: ManagedWindow = {
       id: window.id,
+      type: 'overlay',
       window,
       screenshotPath,
       createdAt: Date.now(),
     };
-    this.overlays.set(window.id, overlay);
+    this.windows.set(window.id, managed);
 
     // Clean up when window is closed
     window.on('closed', () => {
-      this.overlays.delete(window.id);
-      console.log(`Overlay ${window.id} closed, ${this.overlays.size} remaining`);
+      this.windows.delete(window.id);
+      // Also close any child windows
+      this.closeChildWindows(window.id);
+      console.log(`Window ${window.id} closed, ${this.windows.size} remaining`);
     });
+
+    // Update shared state
+    this.updateSharedState({ screenshotPath });
 
     console.log(`Created overlay ${window.id} at (${x}, ${y}) for: ${screenshotPath}`);
     return window;
   }
 
   /**
-   * Close a specific overlay by window ID
+   * Spawn a child window linked to a parent
    */
-  closeOverlay(windowId: number): void {
-    const overlay = this.overlays.get(windowId);
-    if (overlay && !overlay.window.isDestroyed()) {
-      overlay.window.close();
+  spawnChildWindow(parentId: number, type: WindowType, data?: unknown): BrowserWindow {
+    const parent = this.windows.get(parentId);
+    if (!parent) {
+      throw new Error('Parent window not found');
+    }
+
+    const defaults = WINDOW_DEFAULTS[type];
+    const parentBounds = parent.window.getBounds();
+
+    // Position child window next to parent
+    const x = parentBounds.x + parentBounds.width + 10;
+    const y = parentBounds.y;
+
+    const window = new BrowserWindow({
+      width: defaults.width,
+      height: defaults.height,
+      x,
+      y,
+      frame: type === 'debug', // Debug window gets a frame
+      transparent: type !== 'debug',
+      alwaysOnTop: true,
+      resizable: true,
+      skipTaskbar: true,
+      hasShadow: true,
+      parent: parent.window,
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        preload: this.preloadPath,
+      },
+    });
+
+    // Load with route based on type
+    const route = this.getRouteForType(type);
+    if (isDev) {
+      window.loadURL(`http://localhost:5173${route}`);
+    } else {
+      window.loadFile(path.join(__dirname, '../../renderer/index.html'), { hash: route });
+    }
+
+    // Send init data when loaded
+    window.webContents.on('did-finish-load', () => {
+      window.webContents.send('window:init', {
+        type,
+        id: window.id,
+        parentId,
+        data,
+        sharedState: this.sharedState,
+      });
+    });
+
+    // Track the window
+    const managed: ManagedWindow = {
+      id: window.id,
+      type,
+      window,
+      parentId,
+      data,
+      createdAt: Date.now(),
+    };
+    this.windows.set(window.id, managed);
+
+    // Keyboard shortcuts
+    window.webContents.on('before-input-event', (_event, input) => {
+      if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) {
+        window.webContents.toggleDevTools();
+      }
+      if (input.key === 'Escape') {
+        this.closeWindow(window.id);
+      }
+    });
+
+    // Clean up
+    window.on('closed', () => {
+      this.windows.delete(window.id);
+      console.log(`Child window ${window.id} closed`);
+    });
+
+    console.log(`Spawned ${type} window ${window.id} as child of ${parentId}`);
+    return window;
+  }
+
+  /**
+   * Get route for window type (used for hash-based routing)
+   */
+  private getRouteForType(type: WindowType): string {
+    switch (type) {
+      case 'chat':
+        return '#/chat';
+      case 'map':
+        return '#/map';
+      case 'debug':
+        return '#/debug';
+      default:
+        return '';
     }
   }
 
   /**
-   * Close all overlay windows
+   * Close a window by ID
+   */
+  closeWindow(windowId: number): void {
+    const managed = this.windows.get(windowId);
+    if (managed && !managed.window.isDestroyed()) {
+      managed.window.close();
+    }
+  }
+
+  /**
+   * Close all child windows of a parent
+   */
+  private closeChildWindows(parentId: number): void {
+    for (const managed of this.windows.values()) {
+      if (managed.parentId === parentId && !managed.window.isDestroyed()) {
+        managed.window.close();
+      }
+    }
+  }
+
+  /**
+   * Close all windows
    */
   closeAll(): void {
-    for (const overlay of this.overlays.values()) {
-      if (!overlay.window.isDestroyed()) {
-        overlay.window.close();
+    for (const managed of this.windows.values()) {
+      if (!managed.window.isDestroyed()) {
+        managed.window.close();
       }
     }
-    this.overlays.clear();
+    this.windows.clear();
   }
 
   /**
-   * Get the oldest overlay (for cleanup when at max capacity)
+   * Get windows by type
    */
-  private getOldestOverlay(): OverlayWindow | null {
-    let oldest: OverlayWindow | null = null;
-    for (const overlay of this.overlays.values()) {
-      if (!oldest || overlay.createdAt < oldest.createdAt) {
-        oldest = overlay;
-      }
-    }
-    return oldest;
+  getWindowsByType(type: WindowType): ManagedWindow[] {
+    return Array.from(this.windows.values()).filter(w => w.type === type);
   }
 
   /**
-   * Get the number of active overlays
+   * Broadcast message to all windows (optionally excluding sender)
    */
+  broadcast(channel: string, data: unknown, excludeId?: number): void {
+    for (const managed of this.windows.values()) {
+      if (managed.id !== excludeId && !managed.window.isDestroyed()) {
+        managed.window.webContents.send(channel, data);
+      }
+    }
+  }
+
+  /**
+   * Send message to a specific window
+   */
+  sendTo(windowId: number, channel: string, data: unknown): void {
+    const managed = this.windows.get(windowId);
+    if (managed && !managed.window.isDestroyed()) {
+      managed.window.webContents.send(channel, data);
+    }
+  }
+
+  /**
+   * Update shared state and broadcast to all windows
+   */
+  updateSharedState(partial: Partial<SharedState>): void {
+    this.sharedState = { ...this.sharedState, ...partial };
+    this.broadcast('state:update', this.sharedState);
+  }
+
+  /**
+   * Get shared state
+   */
+  getSharedState(): SharedState {
+    return { ...this.sharedState };
+  }
+
+  /**
+   * Get number of windows
+   */
+  getWindowCount(): number {
+    return this.windows.size;
+  }
+
+  /**
+   * Get window by ID
+   */
+  getWindow(windowId: number): ManagedWindow | undefined {
+    return this.windows.get(windowId);
+  }
+
+  // Legacy methods for compatibility
   getOverlayCount(): number {
-    return this.overlays.size;
+    return this.getWindowsByType('overlay').length;
   }
 
-  /**
-   * Get overlay by window ID
-   */
-  getOverlay(windowId: number): OverlayWindow | undefined {
-    return this.overlays.get(windowId);
+  getOverlay(windowId: number): ManagedWindow | undefined {
+    const managed = this.windows.get(windowId);
+    return managed?.type === 'overlay' ? managed : undefined;
+  }
+
+  closeOverlay(windowId: number): void {
+    this.closeWindow(windowId);
   }
 }
