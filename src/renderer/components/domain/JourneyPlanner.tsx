@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
 import { ActionBar, MapEmbed } from '../shared';
-import type { Action, LatLng, RouteResult } from '../../../shared/types';
+import type { Action, LatLng, RouteMode, RouteResult } from '../../../shared/types';
 
-type TravelMode = 'driving' | 'transit' | 'walking';
+type TravelMode = RouteMode;
 
 export interface JourneyPlannerProps {
   destination: string;
@@ -88,19 +88,23 @@ export function JourneyPlanner({
   const [resolvedDestination, setResolvedDestination] = useState<LatLng | null>(destinationCoords ?? null);
   const [resolvedOrigin, setResolvedOrigin] = useState<LatLng | null>(null);
   const [route, setRoute] = useState<RouteResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [capabilityError, setCapabilityError] = useState<string | null>(null);
+  const [destinationError, setDestinationError] = useState<string | null>(null);
+  const [originError, setOriginError] = useState<string | null>(null);
+  const [routeError, setRouteError] = useState<string | null>(null);
   const [isLoadingRoute, setIsLoadingRoute] = useState(false);
 
+  const error = capabilityError || routeError || originError || destinationError;
+
   useEffect(() => {
-    if (!mapsAvailable) {
-      setError('Maps integration is unavailable in this environment.');
-    }
+    if (!mapsAvailable) setCapabilityError('Maps integration is unavailable in this environment.');
+    else setCapabilityError(null);
   }, [mapsAvailable]);
 
   // Resolve destination coords.
   useEffect(() => {
     let cancelled = false;
-    setError(null);
+    setDestinationError(null);
 
     if (destinationCoords) {
       setResolvedDestination(destinationCoords);
@@ -114,40 +118,43 @@ export function JourneyPlanner({
       return;
     }
 
-    (async () => {
-      const result = await maps.geocode(query);
-      if (cancelled) return;
+    const timeoutId = window.setTimeout(() => {
+      (async () => {
+        const result = await maps.geocode(query);
+        if (cancelled) return;
 
-      if (!result.success) {
-        setError(result.error || 'Failed to geocode destination');
-        setResolvedDestination(null);
-        return;
-      }
+        if (!result.success) {
+          setDestinationError(result.error || 'Failed to geocode destination');
+          setResolvedDestination(null);
+          return;
+        }
 
-      const coords = result.data;
-      if (!coords) {
-        setError('Destination not found');
-        setResolvedDestination(null);
-        return;
-      }
+        const coords = result.data;
+        if (!coords) {
+          setDestinationError('Destination not found');
+          setResolvedDestination(null);
+          return;
+        }
 
-      setResolvedDestination({ lat: coords.lat, lng: coords.lng });
-    })().catch((e) => {
-      if (!cancelled) {
-        setError(e instanceof Error ? e.message : 'Failed to geocode destination');
-        setResolvedDestination(null);
-      }
-    });
+        setResolvedDestination({ lat: coords.lat, lng: coords.lng });
+      })().catch((e) => {
+        if (!cancelled) {
+          setDestinationError(e instanceof Error ? e.message : 'Failed to geocode destination');
+          setResolvedDestination(null);
+        }
+      });
+    }, 400);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
     };
   }, [destination, destinationCoords, mapsAvailable]);
 
   // Resolve origin coords.
   useEffect(() => {
     let cancelled = false;
-    setError(null);
+    setOriginError(null);
 
     const value = origin.trim();
     const maps = window.auriAPI?.maps;
@@ -162,33 +169,36 @@ export function JourneyPlanner({
       return;
     }
 
-    (async () => {
-      const result = await maps.geocode(value);
-      if (cancelled) return;
+    const timeoutId = window.setTimeout(() => {
+      (async () => {
+        const result = await maps.geocode(value);
+        if (cancelled) return;
 
-      if (!result.success) {
-        setError(result.error || 'Failed to geocode origin');
-        setResolvedOrigin(null);
-        return;
-      }
+        if (!result.success) {
+          setOriginError(result.error || 'Failed to geocode origin');
+          setResolvedOrigin(null);
+          return;
+        }
 
-      const coords = result.data;
-      if (!coords) {
-        setError('Origin not found');
-        setResolvedOrigin(null);
-        return;
-      }
+        const coords = result.data;
+        if (!coords) {
+          setOriginError('Origin not found');
+          setResolvedOrigin(null);
+          return;
+        }
 
-      setResolvedOrigin({ lat: coords.lat, lng: coords.lng });
-    })().catch((e) => {
-      if (!cancelled) {
-        setError(e instanceof Error ? e.message : 'Failed to geocode origin');
-        setResolvedOrigin(null);
-      }
-    });
+        setResolvedOrigin({ lat: coords.lat, lng: coords.lng });
+      })().catch((e) => {
+        if (!cancelled) {
+          setOriginError(e instanceof Error ? e.message : 'Failed to geocode origin');
+          setResolvedOrigin(null);
+        }
+      });
+    }, 400);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
     };
   }, [origin, mapsAvailable]);
 
@@ -203,7 +213,7 @@ export function JourneyPlanner({
     }
 
     setIsLoadingRoute(true);
-    setError(null);
+    setRouteError(null);
 
     (async () => {
       const result = await maps.route({
@@ -215,7 +225,7 @@ export function JourneyPlanner({
       if (cancelled) return;
 
       if (!result.success || !result.data) {
-        setError(result.error || 'Failed to calculate route');
+        setRouteError(result.error || 'Failed to calculate route');
         setRoute(null);
         return;
       }
@@ -223,7 +233,7 @@ export function JourneyPlanner({
       setRoute(result.data);
     })().catch((e) => {
       if (!cancelled) {
-        setError(e instanceof Error ? e.message : 'Failed to calculate route');
+        setRouteError(e instanceof Error ? e.message : 'Failed to calculate route');
         setRoute(null);
       }
     }).finally(() => {
@@ -254,7 +264,7 @@ export function JourneyPlanner({
 
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
-      setError('Geolocation is not available');
+      setOriginError('Geolocation is not available');
       return;
     }
 
@@ -263,7 +273,7 @@ export function JourneyPlanner({
         setOrigin(`${pos.coords.latitude},${pos.coords.longitude}`);
       },
       (err) => {
-        setError(err.message || 'Failed to get current location');
+        setOriginError(err.message || 'Failed to get current location');
       },
       { enableHighAccuracy: false, timeout: 8000 }
     );
@@ -274,7 +284,7 @@ export function JourneyPlanner({
 
     if (actionId === 'calendar:create') {
       if (!route) {
-        setError('Enter an origin to calculate a route before adding travel to your calendar.');
+        setRouteError('Enter an origin to calculate a route before adding travel to your calendar.');
         return;
       }
 

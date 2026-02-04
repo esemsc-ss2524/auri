@@ -100,8 +100,12 @@ const setupIPC = (): void => {
   });
 
   // Maps APIs
-  ipcMain.handle('maps:geocode', async (_event, query: string): Promise<{ success: boolean; data?: unknown; error?: string }> => {
+  ipcMain.handle('maps:geocode', async (_event, query: unknown): Promise<{ success: boolean; data?: unknown; error?: string }> => {
     try {
+      if (typeof query !== 'string') {
+        return { success: false, error: 'Query must be a string' };
+      }
+
       const trimmed = query.trim();
       if (!trimmed) {
         return { success: true, data: null };

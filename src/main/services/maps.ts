@@ -1,7 +1,7 @@
 import { shell } from 'electron';
-import type { GeocodeResult, LatLng, RouteResult } from '../../shared/types';
+import type { GeocodeResult, LatLng, RouteMode as SharedRouteMode, RouteResult } from '../../shared/types';
 
-export type RouteMode = 'driving' | 'transit' | 'walking';
+export type RouteMode = SharedRouteMode;
 
 const USER_AGENT = 'auri/0.1 (https://github.com/esemsc-ss2524/auri)';
 
@@ -42,12 +42,18 @@ export function validateRouteParams(
   };
 
   if (!input || typeof input !== 'object') {
-    return { ok: false, error: 'Invalid route parameters' };
+    return { ok: false, error: 'Route parameters must be an object' };
   }
 
   const p = input as { origin?: unknown; destination?: unknown; mode?: unknown };
-  if (!isLatLng(p.origin) || !isLatLng(p.destination) || !isMode(p.mode)) {
-    return { ok: false, error: 'Invalid route parameters' };
+  if (!isLatLng(p.origin)) {
+    return { ok: false, error: 'Invalid origin coordinates' };
+  }
+  if (!isLatLng(p.destination)) {
+    return { ok: false, error: 'Invalid destination coordinates' };
+  }
+  if (!isMode(p.mode)) {
+    return { ok: false, error: 'Invalid travel mode' };
   }
 
   return { ok: true, origin: p.origin, destination: p.destination, mode: p.mode };
