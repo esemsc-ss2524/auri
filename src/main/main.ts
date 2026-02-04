@@ -4,23 +4,12 @@ import { createScreenshotWatcher, type ScreenshotWatcher } from './watcher';
 import { WindowManager } from './windowManager';
 import { getLLMService, type AnalysisResult } from './services/llm';
 import { executeAction } from './services/actions';
-import { getTamboLocalService, type TamboStatus } from './services/tambo-local';
 
 // Remove the application menu (File, Edit, View, etc.)
 Menu.setApplicationMenu(null);
 
 let screenshotWatcher: ScreenshotWatcher | null = null;
 let windowManager: WindowManager | null = null;
-
-// Check if local Tambo mode is enabled
-const TAMBO_LOCAL_ENABLED = process.env.TAMBO_LOCAL === 'true';
-const tamboLocalService = TAMBO_LOCAL_ENABLED ? getTamboLocalService({
-  apiPort: parseInt(process.env.TAMBO_LOCAL_PORT || '3001', 10),
-  llmProvider: (process.env.TAMBO_LLM_PROVIDER as 'openai' | 'anthropic') || 'openai',
-  llmApiKey: process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY || '',
-  logLevel: (process.env.TAMBO_LOG_LEVEL as 'debug' | 'info' | 'warn' | 'error') || 'info',
-  autoStart: process.env.TAMBO_AUTO_START === 'true',
-}) : null;
 
 // Initialize the window manager
 const initWindowManager = (): void => {
@@ -108,114 +97,10 @@ const setupIPC = (): void => {
       message: result.message,
     };
   });
-
-  // Tambo local service IPC handlers
-  ipcMain.handle('tambo:isLocalEnabled', () => {
-    return TAMBO_LOCAL_ENABLED;
-  });
-
-  ipcMain.handle('tambo:status', () => {
-    if (!tamboLocalService) {
-      return { running: false, ready: false, apiUrl: null, error: 'Local Tambo not enabled' };
-    }
-    const status = tamboLocalService.getStatus();
-    return {
-      running: status.running,
-      ready: status.ready,
-      apiUrl: status.apiUrl,
-      error: status.error,
-    };
-  });
-
-  ipcMain.handle('tambo:start', async () => {
-    if (!tamboLocalService) {
-      return { success: false, error: 'Local Tambo not enabled. Set TAMBO_LOCAL=true' };
-    }
-    try {
-      await tamboLocalService.start();
-      return { success: true };
-    } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : 'Failed to start Tambo' };
-    }
-  });
-
-  ipcMain.handle('tambo:stop', async () => {
-    if (!tamboLocalService) {
-      return { success: false, error: 'Local Tambo not enabled' };
-    }
-    try {
-      await tamboLocalService.stop();
-      return { success: true };
-    } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : 'Failed to stop Tambo' };
-    }
-  });
-
-  ipcMain.handle('tambo:logs', () => {
-    if (!tamboLocalService) {
-      return [];
-    }
-    return tamboLocalService.getLogs();
-  });
-};
-
-// Setup Tambo local event forwarding to all windows
-const setupTamboEvents = (): void => {
-  if (!tamboLocalService) return;
-
-  // Forward status changes to all windows
-  tamboLocalService.on('ready', (apiUrl: string) => {
-    BrowserWindow.getAllWindows().forEach((win) => {
-      if (!win.isDestroyed()) {
-        win.webContents.send('tambo:statusChange', {
-          running: true,
-          ready: true,
-          apiUrl,
-          error: null,
-        });
-      }
-    });
-  });
-
-  tamboLocalService.on('exit', () => {
-    BrowserWindow.getAllWindows().forEach((win) => {
-      if (!win.isDestroyed()) {
-        win.webContents.send('tambo:statusChange', {
-          running: false,
-          ready: false,
-          apiUrl: null,
-          error: null,
-        });
-      }
-    });
-  });
-
-  tamboLocalService.on('error', (error: Error | string) => {
-    const errorMessage = typeof error === 'string' ? error : error.message;
-    BrowserWindow.getAllWindows().forEach((win) => {
-      if (!win.isDestroyed()) {
-        win.webContents.send('tambo:statusChange', {
-          running: false,
-          ready: false,
-          apiUrl: null,
-          error: errorMessage,
-        });
-      }
-    });
-  });
-
-  // Forward logs to all windows
-  tamboLocalService.on('log', (log: string) => {
-    BrowserWindow.getAllWindows().forEach((win) => {
-      if (!win.isDestroyed()) {
-        win.webContents.send('tambo:log', log);
-      }
-    });
-  });
 };
 
 // This method will be called when Electron has finished initialization
-app.whenReady().then(async () => {
+app.whenReady().then(() => {
   // Check for API key
   if (!process.env.GEMINI_API_KEY) {
     console.warn('⚠️  GEMINI_API_KEY not set - LLM analysis will not work!');
@@ -225,27 +110,8 @@ app.whenReady().then(async () => {
   }
 
   setupIPC();
-  setupTamboEvents();
   initWindowManager();
   initWatcher();
-
-  // Auto-start local Tambo if enabled
-  if (TAMBO_LOCAL_ENABLED && tamboLocalService) {
-    console.log('✓ Local Tambo mode enabled');
-    if (process.env.TAMBO_AUTO_START === 'true') {
-      console.log('  Auto-starting local Tambo API...');
-      try {
-        await tamboLocalService.start();
-        console.log(`✓ Local Tambo API started at ${tamboLocalService.getApiUrl()}`);
-      } catch (error) {
-        console.error('⚠️  Failed to auto-start local Tambo:', error);
-      }
-    } else {
-      console.log('  Set TAMBO_AUTO_START=true to auto-start, or start manually');
-    }
-  } else if (!process.env.TAMBO_API_KEY) {
-    console.warn('⚠️  No Tambo configured (set TAMBO_API_KEY or TAMBO_LOCAL=true)');
-  }
 
   console.log('Auri is running in the background, watching for screenshots...');
   console.log('Take a screenshot to see the overlay appear!');
@@ -260,9 +126,6 @@ app.on('window-all-closed', () => {
 
 // Clean up when app is quitting
 app.on('will-quit', async () => {
-  if (tamboLocalService) {
-    await tamboLocalService.stop();
-  }
   if (screenshotWatcher) {
     await screenshotWatcher.close();
   }

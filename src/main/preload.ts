@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron';
-import type { ScreenshotData, IPCResponse, AnalysisResult, AuriAPI, TamboLocalStatus } from '../shared/types';
+import type { ScreenshotData, IPCResponse, AnalysisResult, AuriAPI } from '../shared/types';
 
 const auriAPI: AuriAPI = {
   // Screenshot events - listen for new screenshots
@@ -37,56 +37,6 @@ const auriAPI: AuriAPI = {
   // App info - get version
   getVersion: (): Promise<string> => {
     return ipcRenderer.invoke('app:version');
-  },
-
-  // Tambo local management
-  tambo: {
-    // Get current status
-    getStatus: (): Promise<TamboLocalStatus> => {
-      return ipcRenderer.invoke('tambo:status');
-    },
-
-    // Start local Tambo
-    start: (): Promise<IPCResponse> => {
-      return ipcRenderer.invoke('tambo:start');
-    },
-
-    // Stop local Tambo
-    stop: (): Promise<IPCResponse> => {
-      return ipcRenderer.invoke('tambo:stop');
-    },
-
-    // Get recent logs
-    getLogs: (): Promise<string[]> => {
-      return ipcRenderer.invoke('tambo:logs');
-    },
-
-    // Check if local Tambo is enabled
-    isLocalEnabled: (): Promise<boolean> => {
-      return ipcRenderer.invoke('tambo:isLocalEnabled');
-    },
-
-    // Subscribe to status changes
-    onStatusChange: (callback: (status: TamboLocalStatus) => void) => {
-      const handler = (_event: IpcRendererEvent, status: TamboLocalStatus) => {
-        callback(status);
-      };
-      ipcRenderer.on('tambo:statusChange', handler);
-      return () => {
-        ipcRenderer.removeListener('tambo:statusChange', handler);
-      };
-    },
-
-    // Subscribe to logs
-    onLog: (callback: (log: string) => void) => {
-      const handler = (_event: IpcRendererEvent, log: string) => {
-        callback(log);
-      };
-      ipcRenderer.on('tambo:log', handler);
-      return () => {
-        ipcRenderer.removeListener('tambo:log', handler);
-      };
-    },
   },
 };
 

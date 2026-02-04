@@ -44,25 +44,6 @@ export type OverlayStatus =
   | 'success'
   | 'error';
 
-// Tambo local service status
-export interface TamboLocalStatus {
-  running: boolean;
-  ready: boolean;
-  apiUrl: string | null;
-  error: string | null;
-}
-
-// Tambo local management API
-export interface TamboAPI {
-  getStatus: () => Promise<TamboLocalStatus>;
-  start: () => Promise<IPCResponse>;
-  stop: () => Promise<IPCResponse>;
-  getLogs: () => Promise<string[]>;
-  isLocalEnabled: () => Promise<boolean>;
-  onStatusChange: (callback: (status: TamboLocalStatus) => void) => () => void;
-  onLog: (callback: (log: string) => void) => () => void;
-}
-
 // Auri API exposed to renderer via preload
 export interface AuriAPI {
   onScreenshot: (callback: (data: ScreenshotData) => void) => () => void;
@@ -71,7 +52,6 @@ export interface AuriAPI {
   analyzeScreenshot: (path: string) => Promise<IPCResponse<AnalysisResult>>;
   executeAction: (type: string, payload: unknown) => Promise<IPCResponse>;
   getVersion: () => Promise<string>;
-  tambo: TamboAPI;
 }
 
 // Extend Window interface for TypeScript
