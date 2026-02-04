@@ -39,24 +39,29 @@ export function ChecklistToTasks({
   ];
 
   const handleToggleItem = (index: number) => {
-    setItems(prev => prev.map((item, i) =>
+    // useTamboComponentState doesn't support function updaters, so compute new value directly
+    const newItems = items.map((item, i) =>
       i === index ? { ...item, completed: !item.completed } : item
-    ));
+    );
+    setItems(newItems);
   };
 
   const handleUpdateItem = (index: number, text: string) => {
-    setItems(prev => prev.map((item, i) =>
+    const newItems = items.map((item, i) =>
       i === index ? { ...item, text } : item
-    ));
+    );
+    setItems(newItems);
   };
 
   const handleDeleteItem = (index: number) => {
-    setItems(prev => prev.filter((_, i) => i !== index));
+    const newItems = items.filter((_, i) => i !== index);
+    setItems(newItems);
   };
 
   const handleAddItem = () => {
     if (newItemText.trim()) {
-      setItems(prev => [...prev, { text: newItemText.trim(), completed: false }]);
+      const newItems = [...items, { text: newItemText.trim(), completed: false }];
+      setItems(newItems);
       setNewItemText('');
     }
   };

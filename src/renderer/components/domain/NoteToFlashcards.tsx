@@ -51,21 +51,25 @@ export function NoteToFlashcards({
   };
 
   const handleUpdateCard = (field: 'front' | 'back', value: string) => {
-    setCards(prev => prev.map((card, i) =>
+    // useTamboComponentState doesn't support function updaters, so compute new value directly
+    const newCards = cards.map((card, i) =>
       i === currentIndex ? { ...card, [field]: value } : card
-    ));
+    );
+    setCards(newCards);
   };
 
   const handleDeleteCard = () => {
     if (cards.length > 1) {
-      setCards(prev => prev.filter((_, i) => i !== currentIndex));
-      setCurrentIndex(prev => Math.min(prev, cards.length - 2));
+      const newCards = cards.filter((_, i) => i !== currentIndex);
+      setCards(newCards);
+      setCurrentIndex(Math.min(currentIndex, newCards.length - 1));
     }
   };
 
   const handleAddCard = () => {
-    setCards(prev => [...prev, { front: 'New question?', back: 'Answer here' }]);
-    setCurrentIndex(cards.length);
+    const newCards = [...cards, { front: 'New question?', back: 'Answer here' }];
+    setCards(newCards);
+    setCurrentIndex(newCards.length - 1);
     setShowAnswer(false);
   };
 
