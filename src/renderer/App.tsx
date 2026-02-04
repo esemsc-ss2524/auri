@@ -442,8 +442,20 @@ function OverlayApp() {
   );
 }
 
+function useHash() {
+  const [hash, setHash] = useState(() => window.location.hash);
+
+  useEffect(() => {
+    const onChange = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', onChange);
+    return () => window.removeEventListener('hashchange', onChange);
+  }, []);
+
+  return hash;
+}
+
 export function App() {
-  const hash = window.location.hash;
+  const hash = useHash();
 
   if (hash.startsWith('#/map')) {
     return <MapWindow />;

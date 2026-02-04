@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { tamboComponents, getComponentForType } from '../tambo/registry';
 import type { AnalysisResult } from '../../shared/types';
 
@@ -38,12 +39,12 @@ export function TamboRenderer({ analysis, onAction }: TamboRendererProps) {
   let props: Record<string, unknown> = analysis.props;
 
   const schema = registration.propsSchema;
-  if (schema && typeof (schema as { safeParse?: unknown }).safeParse === 'function') {
-    const validation = (schema as { safeParse: (value: unknown) => { success: boolean; data?: unknown; error?: unknown } }).safeParse(analysis.props);
+  if (schema && schema instanceof z.ZodType) {
+    const validation = schema.safeParse(analysis.props);
     if (!validation.success) {
-      console.warn(`Props validation failed for ${componentName}`);
+      console.warn(`Props validation failed for ${componentName}:`, validation.error.issues);
     } else {
-      props = (validation.data ?? analysis.props) as Record<string, unknown>;
+      props = validation.data as Record<string, unknown>;
     }
   }
 

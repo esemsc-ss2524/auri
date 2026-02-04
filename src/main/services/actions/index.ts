@@ -66,13 +66,33 @@ export async function executeAction(type: string, payload: unknown): Promise<Act
           destination: unknown;
           origin: unknown;
           mode: unknown;
+          destinationCoords: unknown;
+          originCoords: unknown;
         }>;
+
+        const isLatLng = (value: unknown): value is { lat: number; lng: number } => {
+          if (!value || typeof value !== 'object') return false;
+          const v = value as { lat?: unknown; lng?: unknown };
+          return (
+            typeof v.lat === 'number' &&
+            Number.isFinite(v.lat) &&
+            typeof v.lng === 'number' &&
+            Number.isFinite(v.lng) &&
+            v.lat >= -90 &&
+            v.lat <= 90 &&
+            v.lng >= -180 &&
+            v.lng <= 180
+          );
+        };
 
         const destination = typeof obj.destination === 'string' ? obj.destination.trim() : '';
         const origin = typeof obj.origin === 'string' ? obj.origin.trim() : undefined;
         const mode = obj.mode === 'driving' || obj.mode === 'transit' || obj.mode === 'walking'
           ? obj.mode
           : undefined;
+
+        const destinationCoords = isLatLng(obj.destinationCoords) ? obj.destinationCoords : undefined;
+        const originCoords = isLatLng(obj.originCoords) ? obj.originCoords : undefined;
 
         if (!destination) {
           return { success: false, error: 'Missing destination for maps' };
@@ -82,6 +102,8 @@ export async function executeAction(type: string, payload: unknown): Promise<Act
           destination,
           origin,
           mode,
+          destinationCoords,
+          originCoords,
         });
         return { success: true, message: 'Opening directions...' };
       }

@@ -94,11 +94,15 @@ export interface RouteResult {
 export type RouteMode = 'driving' | 'transit' | 'walking';
 
 export interface MapsAPI {
-  geocode: (query: string) => Promise<IPCResponse<GeocodeResult | null>>;
+  geocode: (
+    query: string,
+    options?: { requestKey?: string }
+  ) => Promise<IPCResponse<GeocodeResult | null>>;
   route: (params: {
     origin: LatLng;
     destination: LatLng;
     mode: RouteMode;
+    requestKey?: string;
   }) => Promise<IPCResponse<RouteResult>>;
 }
 

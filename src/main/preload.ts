@@ -119,7 +119,13 @@ const auriAPI: AuriAPI = {
 
   // Maps / journey planning
   maps: {
-    geocode: (query: string): Promise<IPCResponse<{ lat: number; lng: number; displayName: string } | null>> => {
+    geocode: (
+      query: string,
+      options?: { requestKey?: string }
+    ): Promise<IPCResponse<{ lat: number; lng: number; displayName: string } | null>> => {
+      if (options?.requestKey) {
+        return ipcRenderer.invoke('maps:geocode', { query, requestKey: options.requestKey });
+      }
       return ipcRenderer.invoke('maps:geocode', query);
     },
 
@@ -127,6 +133,7 @@ const auriAPI: AuriAPI = {
       origin: { lat: number; lng: number };
       destination: { lat: number; lng: number };
       mode: 'driving' | 'transit' | 'walking';
+      requestKey?: string;
     }): Promise<IPCResponse<{ distanceMeters: number; durationSeconds: number; profileUsed: 'driving' | 'walking'; geometry: { type: 'LineString'; coordinates: Array<[number, number]> } }>> => {
       return ipcRenderer.invoke('maps:route', params);
     },

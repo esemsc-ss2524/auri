@@ -100,8 +100,18 @@ const setupIPC = (): void => {
   });
 
   // Maps APIs
-  ipcMain.handle('maps:geocode', async (_event, query: unknown): Promise<{ success: boolean; data?: unknown; error?: string }> => {
+  ipcMain.handle('maps:geocode', async (_event, input: unknown): Promise<{ success: boolean; data?: unknown; error?: string }> => {
     try {
+      const query =
+        typeof input === 'string'
+          ? input
+          : (input as { query?: unknown } | null | undefined)?.query;
+
+      const requestKey =
+        typeof input === 'object' && input !== null
+          ? ((input as { requestKey?: unknown }).requestKey)
+          : undefined;
+
       if (typeof query !== 'string') {
         return { success: false, error: 'Query must be a string' };
       }
@@ -111,7 +121,9 @@ const setupIPC = (): void => {
         return { success: true, data: null };
       }
 
-      const result = await geocodeAddress(trimmed);
+      const result = await geocodeAddress(trimmed, {
+        requestKey: typeof requestKey === 'string' ? requestKey : undefined,
+      });
       return { success: true, data: result };
     } catch (error) {
       return {
@@ -130,7 +142,9 @@ const setupIPC = (): void => {
           return { success: false, error: validated.error };
         }
 
-        const result = await getRoute(validated.origin, validated.destination, validated.mode);
+        const result = await getRoute(validated.origin, validated.destination, validated.mode, {
+          requestKey: validated.requestKey,
+        });
         return { success: true, data: result };
       } catch (error) {
         return {

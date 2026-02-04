@@ -53,10 +53,42 @@ function formatTimeForCalendar(date: Date): string {
 
 function parseEventDateTime(date?: string, time?: string): Date | null {
   const d = date?.trim();
-  const t = time?.trim();
   if (!d) return null;
 
-  const combined = t ? `${d} ${t}` : d;
+  const tm = (time ?? '').trim();
+
+  const dateMatch = d.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const timeMatch = tm ? tm.match(/^(\d{1,2}):(\d{2})$/) : null;
+
+  if (dateMatch) {
+    const year = Number(dateMatch[1]);
+    const month = Number(dateMatch[2]);
+    const day = Number(dateMatch[3]);
+
+    const hour = timeMatch ? Number(timeMatch[1]) : 0;
+    const minute = timeMatch ? Number(timeMatch[2]) : 0;
+
+    if (
+      Number.isFinite(year) &&
+      Number.isFinite(month) &&
+      Number.isFinite(day) &&
+      Number.isFinite(hour) &&
+      Number.isFinite(minute) &&
+      month >= 1 &&
+      month <= 12 &&
+      day >= 1 &&
+      day <= 31 &&
+      hour >= 0 &&
+      hour <= 23 &&
+      minute >= 0 &&
+      minute <= 59
+    ) {
+      const dt = new Date(year, month - 1, day, hour, minute, 0, 0);
+      return Number.isNaN(dt.getTime()) ? null : dt;
+    }
+  }
+
+  const combined = tm ? `${d} ${tm}` : d;
   const parsed = new Date(combined);
   if (Number.isNaN(parsed.getTime())) return null;
   return parsed;
@@ -80,6 +112,13 @@ export function JourneyPlanner({
 }: JourneyPlannerProps) {
   const mapsAvailable = Boolean(window.auriAPI?.maps);
   const geolocationAvailable = typeof navigator !== 'undefined' && Boolean(navigator.geolocation);
+
+  const requestKeyPrefix = useMemo(() => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }, []);
 
   const [origin, setOrigin] = useState('');
   const [travelMode, setTravelMode] = useState<TravelMode>('transit');
@@ -119,7 +158,9 @@ export function JourneyPlanner({
 
     const timeoutId = window.setTimeout(() => {
       (async () => {
-        const result = await maps.geocode(query);
+        const result = await maps.geocode(query, {
+          requestKey: `${requestKeyPrefix}:destination`,
+        });
         if (cancelled) return;
 
         if (!result.success) {
@@ -148,7 +189,7 @@ export function JourneyPlanner({
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [destination, destinationCoords, mapsAvailable]);
+  }, [destination, destinationCoords, mapsAvailable, requestKeyPrefix]);
 
   // Resolve origin coords.
   useEffect(() => {
@@ -170,7 +211,9 @@ export function JourneyPlanner({
 
     const timeoutId = window.setTimeout(() => {
       (async () => {
-        const result = await maps.geocode(value);
+        const result = await maps.geocode(value, {
+          requestKey: `${requestKeyPrefix}:origin`,
+        });
         if (cancelled) return;
 
         if (!result.success) {
@@ -199,7 +242,7 @@ export function JourneyPlanner({
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [origin, mapsAvailable]);
+  }, [origin, mapsAvailable, requestKeyPrefix]);
 
   // Fetch route when origin/destination/mode changes.
   useEffect(() => {
@@ -220,6 +263,7 @@ export function JourneyPlanner({
           origin: resolvedOrigin,
           destination: resolvedDestination,
           mode: travelMode,
+          requestKey: `${requestKeyPrefix}:route`,
         });
 
         if (cancelled) return;
@@ -245,7 +289,7 @@ export function JourneyPlanner({
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [resolvedDestination, resolvedOrigin, travelMode, mapsAvailable]);
+  }, [resolvedDestination, resolvedOrigin, travelMode, mapsAvailable, requestKeyPrefix]);
 
   const routeLine = useMemo(() => {
     if (!route?.geometry?.coordinates) return undefined;
@@ -317,7 +361,9 @@ export function JourneyPlanner({
     if (actionId === 'maps:open') {
       onAction('maps:open', {
         destination,
+        destinationCoords: resolvedDestination ?? undefined,
         origin: origin.trim() || undefined,
+        originCoords: resolvedOrigin ?? undefined,
         mode: travelMode,
       });
       return;
