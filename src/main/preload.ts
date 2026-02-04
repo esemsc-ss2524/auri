@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron';
-import type { ScreenshotData, IPCResponse, AnalysisResult, AuriAPI } from '../shared/types';
+import type { ScreenshotData, IPCResponse, AnalysisResult, AuriAPI, WindowInfo, WindowType } from '../shared/types';
 
 const auriAPI: AuriAPI = {
   // Screenshot events - listen for new screenshots
@@ -8,7 +8,6 @@ const auriAPI: AuriAPI = {
       callback(data);
     };
     ipcRenderer.on('screenshot:new', handler);
-    // Return cleanup function
     return () => {
       ipcRenderer.removeListener('screenshot:new', handler);
     };
@@ -37,6 +36,85 @@ const auriAPI: AuriAPI = {
   // App info - get version
   getVersion: (): Promise<string> => {
     return ipcRenderer.invoke('app:version');
+  },
+
+  // Window management APIs
+  window: {
+    // Spawn a new child window
+    spawn: (type: WindowType, data?: unknown): Promise<IPCResponse<{ windowId: number }>> => {
+      return ipcRenderer.invoke('window:spawn', { type, data });
+    },
+
+    // Close current or specific window
+    close: (windowId?: number) => {
+      ipcRenderer.send('window:close', windowId);
+    },
+
+    // Resize current window
+    resize: (width: number, height: number) => {
+      ipcRenderer.send('window:resize', { width, height });
+    },
+
+    // Get info about current window
+    getInfo: (): Promise<WindowInfo | null> => {
+      return ipcRenderer.invoke('window:getInfo');
+    },
+
+    // Send message to a specific window
+    sendTo: (targetId: number, channel: string, data: unknown) => {
+      ipcRenderer.send('window:sendTo', { targetId, channel, data });
+    },
+
+    // Broadcast message to all windows
+    broadcast: (channel: string, data: unknown) => {
+      ipcRenderer.send('window:broadcast', { channel, data });
+    },
+
+    // Listen for messages from other windows
+    onMessage: (channel: string, callback: (data: unknown) => void) => {
+      const handler = (_event: IpcRendererEvent, data: unknown) => {
+        callback(data);
+      };
+      ipcRenderer.on(channel, handler);
+      return () => {
+        ipcRenderer.removeListener(channel, handler);
+      };
+    },
+
+    // Listen for window init
+    onInit: (callback: (info: WindowInfo) => void) => {
+      const handler = (_event: IpcRendererEvent, info: WindowInfo) => {
+        callback(info);
+      };
+      ipcRenderer.on('window:init', handler);
+      return () => {
+        ipcRenderer.removeListener('window:init', handler);
+      };
+    },
+  },
+
+  // Shared state management
+  state: {
+    // Get current shared state
+    get: (): Promise<Record<string, unknown>> => {
+      return ipcRenderer.invoke('state:get');
+    },
+
+    // Update shared state (broadcasts to all windows)
+    update: (partial: Record<string, unknown>) => {
+      ipcRenderer.send('state:update', partial);
+    },
+
+    // Subscribe to state updates
+    onUpdate: (callback: (state: Record<string, unknown>) => void) => {
+      const handler = (_event: IpcRendererEvent, state: Record<string, unknown>) => {
+        callback(state);
+      };
+      ipcRenderer.on('state:update', handler);
+      return () => {
+        ipcRenderer.removeListener('state:update', handler);
+      };
+    },
   },
 };
 
