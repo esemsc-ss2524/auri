@@ -123,6 +123,7 @@ export function JourneyPlanner({
   const mapsAvailable = Boolean(window.auriAPI?.maps);
   const geolocationAvailable = typeof navigator !== 'undefined' && Boolean(navigator.geolocation);
 
+  // Stable per-component prefix used to correlate and cancel in-flight map requests.
   const requestKeyPrefix = useMemo(() => {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
       return crypto.randomUUID();
@@ -199,7 +200,7 @@ export function JourneyPlanner({
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [destination, destinationCoords, mapsAvailable, requestKeyPrefix]);
+  }, [destination, destinationCoords, mapsAvailable]);
 
   // Resolve origin coords.
   useEffect(() => {
@@ -252,7 +253,7 @@ export function JourneyPlanner({
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [origin, mapsAvailable, requestKeyPrefix]);
+  }, [origin, mapsAvailable]);
 
   // Fetch route when origin/destination/mode changes.
   useEffect(() => {
@@ -299,7 +300,7 @@ export function JourneyPlanner({
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [resolvedDestination, resolvedOrigin, travelMode, mapsAvailable, requestKeyPrefix]);
+  }, [resolvedDestination, resolvedOrigin, travelMode, mapsAvailable]);
 
   const routeLine = useMemo(() => {
     if (!route?.geometry?.coordinates) return undefined;

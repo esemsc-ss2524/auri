@@ -48,6 +48,7 @@ function pruneGeocodeCache(now = Date.now()): void {
 function enforceGeocodeCacheLimit(): void {
   if (geocodeCache.size <= MAX_GEOCODE_CACHE_ENTRIES) return;
 
+  // Evicts oldest inserted entries (FIFO), not strict LRU.
   const overflow = geocodeCache.size - MAX_GEOCODE_CACHE_ENTRIES;
   let removed = 0;
   for (const key of geocodeCache.keys()) {

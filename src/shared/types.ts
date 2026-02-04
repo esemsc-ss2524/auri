@@ -98,6 +98,11 @@ export interface MapsAPI {
     query: string,
     options?: { requestKey?: string }
   ) => Promise<IPCResponse<GeocodeResult | null>>;
+
+  /**
+   * Optional key used to correlate and cancel in-flight requests.
+   * If a new route request is made with the same `requestKey`, the previous one is aborted.
+   */
   route: (params: {
     origin: LatLng;
     destination: LatLng;
