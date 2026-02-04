@@ -102,17 +102,19 @@ const setupIPC = (): void => {
   // Maps APIs
   ipcMain.handle('maps:geocode', async (_event, input: unknown): Promise<{ success: boolean; data?: unknown; error?: string }> => {
     try {
-      const query =
-        typeof input === 'string'
-          ? input
-          : (input as { query?: unknown } | null | undefined)?.query;
+      const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+        try {
+          const proto = Object.getPrototypeOf(value);
+          return proto === Object.prototype || proto === null;
+        } catch {
+          return false;
+        }
+      };
 
-      const requestKeyRaw =
-        input && typeof input === 'object' && !Array.isArray(input)
-          ? ((input as { requestKey?: unknown }).requestKey)
-          : undefined;
-
-      const requestKey = normalizeRequestKey(requestKeyRaw);
+      const obj = isPlainObject(input) ? input : undefined;
+      const query = typeof input === 'string' ? input : obj?.query;
+      const requestKey = normalizeRequestKey(obj?.requestKey);
 
       if (typeof query !== 'string') {
         return { success: false, error: 'Query must be a string' };
