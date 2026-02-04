@@ -46,11 +46,20 @@ function RefinementChat() {
   const conversationMessages = thread.messages || [];
 
   return (
-    <div className={`refinement-chat ${isExpanded ? 'expanded' : ''}`}>
-      {/* Conversation history when expanded */}
-      {isExpanded && conversationMessages.length > 0 && (
-        <div className="chat-history">
-          {conversationMessages.map((message) => (
+    <div className="refinement-chat">
+      {/* Chat header */}
+      <div className="chat-header">
+        <span>Chat to refine</span>
+      </div>
+
+      {/* Conversation history - always present to push input to bottom */}
+      <div className="chat-history">
+        {conversationMessages.length === 0 ? (
+          <div className="chat-empty">
+            <p>Ask me to change any details</p>
+          </div>
+        ) : (
+          conversationMessages.map((message) => (
             <div
               key={message.id}
               className={`chat-bubble ${message.role === 'user' ? 'user' : 'assistant'}`}
@@ -63,35 +72,24 @@ function RefinementChat() {
                 <span>{String(message.content)}</span>
               )}
             </div>
-          ))}
-        </div>
-      )}
+          ))
+        )}
+      </div>
 
-      {/* Input area */}
+      {/* Input area - at bottom */}
       <form className="refinement-input" onSubmit={handleSubmit}>
         <input
           type="text"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask to change something... (e.g., 'change the date to tomorrow')"
+          placeholder="e.g., 'change the date to tomorrow'"
           disabled={isPending}
-          onFocus={() => setIsExpanded(conversationMessages.length > 0)}
         />
         <button type="submit" disabled={!value.trim() || isPending}>
-          {isPending ? '...' : 'Send'}
+          {isPending ? '...' : '→'}
         </button>
       </form>
-
-      {/* Toggle button */}
-      {conversationMessages.length > 0 && (
-        <button
-          className="toggle-chat"
-          onClick={() => setIsExpanded(!isExpanded)}
-        >
-          {isExpanded ? 'Hide chat' : `Show chat (${conversationMessages.length})`}
-        </button>
-      )}
     </div>
   );
 }
