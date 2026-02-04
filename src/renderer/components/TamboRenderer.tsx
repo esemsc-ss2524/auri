@@ -53,12 +53,12 @@ export function TamboRenderer({ analysis, onAction }: TamboRendererProps) {
       try {
         const result = standard.validate(analysis.props);
 
-        if (!isPromiseLike(result)) {
-          if ('value' in result) {
-            props = result.value as Record<string, unknown>;
-          } else {
-            console.warn(`Props validation failed for ${componentName}:`, result.issues);
-          }
+        if (isPromiseLike(result)) {
+          console.warn(`Props validation skipped for ${componentName}: async schemas are not supported here.`);
+        } else if ('value' in result) {
+          props = result.value as Record<string, unknown>;
+        } else {
+          console.warn(`Props validation failed for ${componentName}:`, result.issues);
         }
       } catch (error) {
         console.warn(`Props validation failed for ${componentName}:`, error);
