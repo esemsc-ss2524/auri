@@ -92,6 +92,8 @@ function TaskWorkspace({
     firstSendThreadMessageRef.current = sendThreadMessage;
   }
 
+  // Tambo registers components in a parent effect, so we avoid sending the initial
+  // message until the thread provider has re-rendered with the populated registry.
   const isRegistryWired = firstSendThreadMessageRef.current !== sendThreadMessage;
 
   useEffect(() => {
@@ -182,6 +184,12 @@ export function UIWindow() {
       return helpers;
     }
 
+    const MAX_SEED_PROPS_CHARS = 800;
+    const seedPropsRaw = JSON.stringify(seedAnalysis.props);
+    const seedProps = seedPropsRaw.length > MAX_SEED_PROPS_CHARS
+      ? `${seedPropsRaw.slice(0, MAX_SEED_PROPS_CHARS)}…`
+      : seedPropsRaw;
+
     const helpers: ContextHelpers = {
       geminiAnalysis: () => ({
         key: 'geminiAnalysis',
@@ -199,7 +207,7 @@ export function UIWindow() {
       }),
       currentComponent: () => ({
         key: 'currentComponent',
-        value: `The user is working on a follow-up task window. The original screenshot analysis was: ${JSON.stringify(seedAnalysis.props)}. Help them complete the follow-up task UI and refine it through conversation.`,
+        value: `The user is working on a follow-up task window. The original screenshot analysis was: ${seedProps}. Help them complete the follow-up task UI and refine it through conversation.`,
       }),
     };
     return helpers;
