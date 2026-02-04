@@ -347,6 +347,8 @@ ${JSON.stringify(capabilityManifest, null, 2)}
 SCREENSHOT ANALYSIS (ground your suggestions in this data):
 ${JSON.stringify({
   classification: analysis.classification,
+  componentAlreadyShown: analysis.component,
+  actionsAlreadyShown: analysis.suggestedActions.map((action) => action.id),
   props: (() => {
     const getStringProp = (key: string): string | undefined => {
       const value = analysis.props[key];
@@ -372,6 +374,8 @@ ${JSON.stringify({
 
 Rules:
 - Return 2-3 next steps.
+- Do not suggest an actionId that already appears in actionsAlreadyShown.
+- Do not suggest a UI that just repeats the componentAlreadyShown.
 - Each step must be one of:
   - kind=action: an executable actionId from capabilities.actions
   - kind=ui + uiType=map: open a journey planner window. Only include if you have a non-empty destination.
@@ -520,6 +524,10 @@ Output format:
     type ActionId = ActionNextStep['actionId'];
 
     const allowedActionIds = new Set<ActionId>(NEXT_STEP_ACTION_IDS);
+    const alreadyShownActionIds = new Set(
+      analysis.suggestedActions.map((action) => action.id),
+    );
+    const usedActionIds = new Set<ActionId>();
 
     const asNonEmptyString = (value: unknown): string | null => {
       if (typeof value !== 'string') return null;
@@ -540,11 +548,18 @@ Output format:
       if (kind === 'action') {
         const actionIdRaw = asNonEmptyString(raw.actionId);
         if (!actionIdRaw || !allowedActionIds.has(actionIdRaw as ActionId)) continue;
+
+        if (alreadyShownActionIds.has(actionIdRaw)) continue;
+
+        const actionId = actionIdRaw as ActionId;
+        if (usedActionIds.has(actionId)) continue;
+        usedActionIds.add(actionId);
+
         steps.push({
           id,
           label,
           kind: 'action',
-          actionId: actionIdRaw as ActionId,
+          actionId,
           payload: raw.payload ? this.sanitizeNextStepPayload(raw.payload) : undefined,
         });
         continue;

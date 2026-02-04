@@ -86,10 +86,18 @@ function TaskWorkspace({
 }) {
   const { thread, sendThreadMessage, streaming } = useTamboThread();
   const bootstrappedRef = useRef(false);
+  const firstSendThreadMessageRef = useRef<typeof sendThreadMessage | null>(null);
+
+  if (!firstSendThreadMessageRef.current) {
+    firstSendThreadMessageRef.current = sendThreadMessage;
+  }
+
+  const isRegistryWired = firstSendThreadMessageRef.current !== sendThreadMessage;
 
   useEffect(() => {
     if (bootstrappedRef.current) return;
     if (!instruction.trim()) return;
+    if (!isRegistryWired) return;
     if (thread.messages.length > 0) {
       bootstrappedRef.current = true;
       return;
@@ -99,7 +107,7 @@ function TaskWorkspace({
     void sendThreadMessage(
       `Build a UI for this task: ${instruction}\n\nUse only available registered components.`,
     );
-  }, [instruction, sendThreadMessage, thread.messages.length]);
+  }, [instruction, isRegistryWired, sendThreadMessage, thread.messages.length]);
 
   const latestComponent = useMemo(() => {
     for (let i = thread.messages.length - 1; i >= 0; i -= 1) {
