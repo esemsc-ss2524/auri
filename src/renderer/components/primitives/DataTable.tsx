@@ -5,7 +5,7 @@ import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from '../domain/auriActionFallback';
 
 export type DataTableCell = string | number | boolean | null;
-export type DataTableRow = { values: DataTableCell[] } | Record<string, DataTableCell>;
+export type DataTableRow = { values: DataTableCell[] };
 
 export interface DataTableProps {
   title?: string;
@@ -14,26 +14,15 @@ export interface DataTableProps {
   onAction?: (actionId: string, payload?: unknown) => void;
 }
 
-function isValuesRow(row: DataTableRow): row is { values: DataTableCell[] } {
-  if (!row || typeof row !== 'object') return false;
-  return 'values' in row && Array.isArray((row as any).values);
-}
-
 function getDisplayColumns(columns: string[], rows: DataTableProps['rows']): string[] {
   if (columns.length > 0) return columns;
-  const first = rows[0];
-  if (!first) return [];
-
-  if (isValuesRow(first)) {
-    return first.values.map((_, idx) => `Column ${idx + 1}`);
-  }
-
-  return Object.keys(first);
+  return (rows[0]?.values || []).map((_, idx) => `Column ${idx + 1}`);
 }
 
-function normalizeRowValues(row: DataTableRow, columns: string[]): DataTableCell[] {
-  if (isValuesRow(row)) return row.values;
-  return columns.map((col) => row[col] ?? null);
+function getRowValues(row: unknown): DataTableCell[] {
+  if (!row || typeof row !== 'object') return [];
+  const values = (row as any).values;
+  return Array.isArray(values) ? values : [];
 }
 
 function csvEscape(value: unknown): string {
@@ -68,8 +57,8 @@ export function DataTable({
 
   const displayCols = useMemo(() => getDisplayColumns(columns, rows), [columns, rows]);
   const normalizedRows = useMemo(
-    () => rows.map((row) => normalizeRowValues(row, displayCols)),
-    [displayCols, rows],
+    () => rows.map((row) => getRowValues(row)),
+    [rows],
   );
 
   const actions: Action[] = [
