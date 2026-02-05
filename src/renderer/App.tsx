@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { TamboProvider, useTamboThreadInput, useTamboThread } from '@tambo-ai/react';
 import type { ContextHelpers } from '@tambo-ai/react';
-import type { ScreenshotData, OverlayStatus, AnalysisResult, NextStep, UINextStep, ActionNextStep } from '../shared/types';
+import type { ScreenshotData, OverlayStatus, AnalysisResult, NextStep } from '../shared/types';
 import {
   tamboComponents,
   InteractableEvent,
@@ -112,14 +112,14 @@ function NextStepsBar({
 
   return (
     <div className="next-steps-bar">
-      {nextSteps.map((step, index) => {
+      {nextSteps.map((step) => {
         const isPrimary = step.primary;
         const label = step.label;
         const icon = step.kind === 'ui' ? '🪟' : '▶';
 
         return (
           <button
-            key={index}
+            key={step.id}
             className={`next-step-btn ${isPrimary ? 'primary' : 'secondary'}`}
             onClick={() => onNextStep(step)}
             title={step.kind === 'ui' ? 'Opens a new window' : 'Runs an action'}
@@ -270,16 +270,13 @@ function OverlayApp() {
     if (!window.auriAPI) return;
 
     if (step.kind === 'ui') {
-      const uiStep = step as UINextStep;
       // Spawn the appropriate window type
-      const windowType = uiStep.uiType === 'generative' ? 'generative' : uiStep.uiType;
-      await window.auriAPI.window.spawn(windowType, uiStep.data);
+      await window.auriAPI.window.spawn(step.uiType, step.data);
       return;
     }
 
     if (step.kind === 'action') {
-      const actionStep = step as ActionNextStep;
-      await handleAction(actionStep.actionType, actionStep.payload);
+      await handleAction(step.actionType, step.payload);
     }
   };
 

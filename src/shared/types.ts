@@ -1,3 +1,5 @@
+import type { ActionType, PredefinedUIType } from './capabilities';
+
 // Screenshot data passed between main and renderer
 export interface ScreenshotData {
   path: string;
@@ -26,9 +28,18 @@ export interface AnalysisResult {
 // Next step types - deterministic routing
 export type NextStep = ActionNextStep | UINextStep;
 
+/**
+* Stable unique ID for a step within a given analysis.
+*
+* Today, IDs are generated as `${kind}:${type}:${label}` (see `LLMService` parsing).
+*/
+export type NextStepId = string;
+
 export interface ActionNextStep {
+  /** Stable unique ID used as React key and for step de-duping. */
+  id: NextStepId;
   kind: 'action';
-  actionType: string; // e.g., 'calendar:create', 'tasks:create', 'expense:log'
+  actionType: ActionType;
   label: string;
   payload: Record<string, unknown>;
   primary?: boolean;
@@ -38,9 +49,9 @@ export interface ActionNextStep {
  * Predefined UI types - complex UIs that need their own specialized implementation
  * New predefined UIs can be added here as the app grows
  */
-export type PredefinedUIType = 'journey-planner'; // Add more as needed: 'calendar-view', 'email-composer', etc.
-
 export interface UINextStep {
+  /** Stable unique ID used as React key and for step de-duping. */
+  id: NextStepId;
   kind: 'ui';
   /**
    * UI type determines how the window is rendered:
@@ -56,27 +67,9 @@ export interface UINextStep {
 
 // Capability manifest - what Auri can do (used for LLM planning)
 export interface CapabilityManifest {
-  actions: ActionCapability[];
-  uiTypes: UICapability[];
-  components: ComponentCapability[];
-}
-
-export interface ActionCapability {
-  type: string;
-  description: string;
-  payloadSchema: Record<string, unknown>;
-}
-
-export interface UICapability {
-  type: 'map' | 'tambo';
-  description: string;
-  dataSchema: Record<string, unknown>;
-}
-
-export interface ComponentCapability {
-  name: string;
-  description: string;
-  propsSchema: Record<string, unknown>;
+  actions: Array<{ type: ActionType; description: string }>;
+  predefinedUIs: Array<{ type: PredefinedUIType; description: string }>;
+  generativeUI: { description: string; components: string[] };
 }
 
 // Action definition

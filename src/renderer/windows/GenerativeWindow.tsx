@@ -1,4 +1,5 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
 import {
   TamboProvider,
   useTamboThreadInput,
@@ -32,8 +33,14 @@ function RenderMessageContent({ message }: { message: { content: unknown } }) {
     return (
       <>
         {content.map((part, i) => {
-          if (part.type === 'text') {
-            return <span key={i}>{part.text}</span>;
+          if (
+            part &&
+            typeof part === 'object' &&
+            !Array.isArray(part) &&
+            (part as any).type === 'text' &&
+            typeof (part as any).text === 'string'
+          ) {
+            return <span key={i}>{(part as any).text}</span>;
           }
           // Component parts are rendered by Tambo automatically
           return null;
@@ -57,6 +64,7 @@ function GenerativeChat({ taskDescription }: { taskDescription?: string }) {
   const { value, setValue, submit, isPending } = useTamboThreadInput();
   const { thread } = useTamboThread();
   const [initialized, setInitialized] = useState(false);
+  const submitTimeoutRef = useRef<number | null>(null);
 
   // Auto-send initial message if we have a task description
   useEffect(() => {
@@ -64,20 +72,26 @@ function GenerativeChat({ taskDescription }: { taskDescription?: string }) {
       setInitialized(true);
       // Set value and submit after a brief delay
       setValue(taskDescription);
-      setTimeout(() => {
+      submitTimeoutRef.current = window.setTimeout(() => {
         submit();
       }, 100);
     }
+    return () => {
+      if (submitTimeoutRef.current !== null) {
+        clearTimeout(submitTimeoutRef.current);
+        submitTimeoutRef.current = null;
+      }
+    };
   }, [taskDescription, initialized, thread.messages.length, isPending, setValue, submit]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (value.trim() && !isPending) {
       submit();
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit(e);
