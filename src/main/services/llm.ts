@@ -500,7 +500,7 @@ Output format:
     };
 
     const keyIdx = (() => {
-      const quoted = jsonStr.search(/"nextSteps"\s*:/);
+      const quoted = jsonStr.search(/(^|[,{])\s*"nextSteps"\s*:/);
       if (quoted !== -1) return quoted;
       return jsonStr.search(/\bnextSteps\b\s*:/);
     })();
