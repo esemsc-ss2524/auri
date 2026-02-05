@@ -582,6 +582,15 @@ Output format:
       analysis.suggestedActions.map((action) => action.id),
     );
     const usedActionIds = new Set<ActionId>();
+    const idCounts = new Map<string, number>();
+
+    const ensureUniqueId = (base: string): string => {
+      // Treat model-provided ids as untrusted and ensure they are unique within the
+      // returned list (they're used as React keys in the renderer).
+      const nextCount = (idCounts.get(base) ?? 0) + 1;
+      idCounts.set(base, nextCount);
+      return nextCount === 1 ? base : `${base}-${nextCount}`;
+    };
 
     const asNonEmptyString = (value: unknown): string | null => {
       if (typeof value !== 'string') return null;
@@ -596,7 +605,7 @@ Output format:
       if (!rawEntry || typeof rawEntry !== 'object') continue;
       const raw = rawEntry as Record<string, unknown>;
       const kind = raw.kind;
-      const id = asNonEmptyString(raw.id) || `next-${i + 1}`;
+      const baseId = asNonEmptyString(raw.id) || `next-${i + 1}`;
       const label = asNonEmptyString(raw.label) || 'Next step';
 
       if (kind === 'action') {
@@ -608,6 +617,8 @@ Output format:
         const actionId = actionIdRaw as ActionId;
         if (usedActionIds.has(actionId)) continue;
         usedActionIds.add(actionId);
+
+        const id = ensureUniqueId(baseId);
 
         steps.push({
           id,
@@ -628,6 +639,8 @@ Output format:
             || asNonEmptyString((analysis.props as { location?: unknown } | undefined)?.location);
           if (!destination) continue;
 
+          const id = ensureUniqueId(baseId);
+
           steps.push({
             id,
             label,
@@ -647,6 +660,8 @@ Output format:
           const instruction = asNonEmptyString(raw.instruction);
           if (!instruction) continue;
           const title = asNonEmptyString(raw.title) || undefined;
+
+          const id = ensureUniqueId(baseId);
 
           steps.push({
             id,
