@@ -365,6 +365,11 @@ export function JourneyPlanner({
     };
 
     if (actionId === 'calendar:create') {
+      if (!resolvedDestination) {
+        setDestinationError((prev) => prev || 'Enter a valid destination before adding travel to your calendar.');
+        return;
+      }
+
       if (!route) {
         setRouteError('Enter an origin to calculate a route before adding travel to your calendar.');
         return;

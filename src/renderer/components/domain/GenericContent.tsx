@@ -36,7 +36,7 @@ export function GenericContent({
 
   const handleAction = (actionId: string) => {
     if (actionId === 'generic:execute') {
-      const next = selectedAction || 'copy';
+      const next = selectedAction === 'search' ? 'search' : 'copy';
       const payload = { text: extractedText, summary };
 
       if (!onAction) {

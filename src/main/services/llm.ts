@@ -857,6 +857,7 @@ Output format:
         .filter((action): action is SuggestedAction => action !== null);
 
       if (normalized.length === 0) {
+        console.warn('All suggestedActions were invalid; falling back to defaults', { type });
         return this.normalizeActions(undefined, type);
       }
 
