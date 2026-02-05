@@ -1,4 +1,5 @@
 import { clipboard } from 'electron';
+import { constants as FS_CONSTANTS } from 'fs';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
@@ -299,12 +300,12 @@ export async function executeAction(type: string, payload: unknown): Promise<Act
           return { success: false, error: 'Source file does not exist' };
         }
 
-        if (!sourceStat.isFile()) {
-          return { success: false, error: 'Source path is not a file' };
-        }
-
         if (sourceStat.isSymbolicLink()) {
           return { success: false, error: 'Source path must not be a symlink' };
+        }
+
+        if (!sourceStat.isFile()) {
+          return { success: false, error: 'Source path is not a file' };
         }
 
         const supportedExts = new Set(['.png', '.jpg', '.jpeg', '.webp']);
@@ -317,9 +318,24 @@ export async function executeAction(type: string, payload: unknown): Promise<Act
         const dir = path.join(baseDir, safeSegment(folder), subfolder ? safeSegment(subfolder) : '');
         await ensureDir(dir);
 
-        const fileName = `auri-${Date.now()}${sourceExt}`;
-        const destPath = path.join(dir, fileName);
-        await fs.copyFile(resolvedSource, destPath);
+        const baseName = `auri-${Date.now()}`;
+        let destPath = path.join(dir, `${baseName}${sourceExt}`);
+
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            await fs.copyFile(resolvedSource, destPath, FS_CONSTANTS.COPYFILE_EXCL);
+            break;
+          } catch (error) {
+            const err = error as { code?: unknown };
+            if (err.code !== 'EEXIST' || attempt === 2) {
+              throw error;
+            }
+            destPath = path.join(
+              dir,
+              `${baseName}-${Math.random().toString(36).slice(2, 8)}${sourceExt}`,
+            );
+          }
+        }
 
         return {
           success: true,

@@ -95,7 +95,7 @@ export function MemeCollector({
         <span className="type-icon">M</span>
         <div className="type-info">
           <h2>Meme</h2>
-          <span className="hint">Save it, copy the caption, or refine the tags</span>
+          <span className="hint">Save it or copy the caption</span>
         </div>
       </header>
 

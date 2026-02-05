@@ -37,7 +37,9 @@ export function HandwritingOcr({
     Boolean(initialContainsLists),
     Boolean(initialContainsLists),
   );
-  const [suggestedType = initialSuggestedType || 'ideas'] = useTamboComponentState<string>(
+  const [suggestedType = initialSuggestedType || 'ideas'] = useTamboComponentState<
+    HandwritingOcrProps['suggestedType']
+  >(
     'suggestedType',
     initialSuggestedType || 'ideas',
     initialSuggestedType || 'ideas',
@@ -66,7 +68,7 @@ export function HandwritingOcr({
     return {
       copy: { text: transcription.trim() },
       tasks: {
-        title: `Notes: ${suggestedType}`,
+        title: `Notes: ${suggestedType || 'ideas'}`,
         items: extractedTasks,
       },
     };
