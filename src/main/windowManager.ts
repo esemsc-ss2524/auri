@@ -122,6 +122,12 @@ export class WindowManager {
       };
     });
 
+    ipcMain.on('window:rendererReady', (event) => {
+      const window = BrowserWindow.fromWebContents(event.sender);
+      if (!window) return;
+      this.handleRendererReady(window.id);
+    });
+
     // Close window
     ipcMain.on('window:close', (event, windowId?: number) => {
       const targetId = windowId ?? BrowserWindow.fromWebContents(event.sender)?.id;
@@ -137,6 +143,36 @@ export class WindowManager {
         window.setSize(width, height);
       }
     });
+  }
+
+  private handleRendererReady(windowId: number): void {
+    const managed = this.windows.get(windowId);
+    if (!managed || managed.window.isDestroyed()) return;
+
+    if (managed.type !== 'overlay') return;
+    if (!managed.screenshotPath) return;
+
+    const sendOverlayInit = () => {
+      if (managed.window.isDestroyed()) return;
+
+      managed.window.webContents.send('screenshot:new', {
+        path: managed.screenshotPath,
+        timestamp: Date.now(),
+      });
+
+      managed.window.webContents.send('window:init', {
+        type: 'overlay',
+        id: managed.window.id,
+        data: { screenshotPath: managed.screenshotPath },
+      });
+    };
+
+    if (managed.window.webContents.isLoading()) {
+      managed.window.webContents.once('did-finish-load', sendOverlayInit);
+      return;
+    }
+
+    sendOverlayInit();
   }
 
   /**
@@ -192,44 +228,22 @@ export class WindowManager {
       },
     });
 
+    // Track the window early so renderer-ready signals can be handled immediately.
+    const managed: ManagedWindow = {
+      id: window.id,
+      type: 'overlay',
+      window,
+      screenshotPath,
+      createdAt: Date.now(),
+    };
+    this.windows.set(window.id, managed);
+
     // Load the renderer
     if (isDev) {
       window.loadURL('http://localhost:5173');
     } else {
       window.loadFile(path.join(__dirname, '../../renderer/index.html'));
     }
-
-    const sendOverlayInit = () => {
-      if (window.isDestroyed()) return;
-
-      window.webContents.send('screenshot:new', {
-        path: screenshotPath,
-        timestamp: Date.now(),
-      });
-
-      window.webContents.send('window:init', {
-        type: 'overlay',
-        id: window.id,
-        data: { screenshotPath },
-      });
-    };
-
-    // Avoid fixed delays by waiting until the renderer has mounted and registered IPC handlers.
-    const onRendererReady = (event: Electron.IpcMainEvent) => {
-      const senderWindow = BrowserWindow.fromWebContents(event.sender);
-      if (!senderWindow || senderWindow.id !== window.id) return;
-
-      if (window.isDestroyed()) return;
-
-      if (window.webContents.isLoading()) {
-        window.webContents.once('did-finish-load', sendOverlayInit);
-        return;
-      }
-
-      sendOverlayInit();
-    };
-
-    ipcMain.on('window:rendererReady', onRendererReady);
 
     // Keyboard shortcuts
     window.webContents.on('before-input-event', (_event, input) => {
@@ -241,19 +255,8 @@ export class WindowManager {
       }
     });
 
-    // Track the window
-    const managed: ManagedWindow = {
-      id: window.id,
-      type: 'overlay',
-      window,
-      screenshotPath,
-      createdAt: Date.now(),
-    };
-    this.windows.set(window.id, managed);
-
     // Clean up when window is closed
     window.on('closed', () => {
-      ipcMain.removeListener('window:rendererReady', onRendererReady);
       this.windows.delete(window.id);
       // Also close any child windows
       this.closeChildWindows(window.id);

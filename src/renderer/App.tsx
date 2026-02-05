@@ -240,7 +240,12 @@ function OverlayApp() {
       });
 
       const readyTimeoutId = window.setTimeout(() => {
-        window.auriAPI?.window?.rendererReady();
+        const rendererReady = window.auriAPI?.window?.rendererReady;
+        if (!rendererReady) {
+          console.warn('rendererReady API not available; overlay init may be delayed');
+          return;
+        }
+        rendererReady();
       }, 0);
 
       return () => {
