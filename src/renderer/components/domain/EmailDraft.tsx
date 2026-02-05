@@ -84,7 +84,7 @@ export function EmailDraft({
 
   if (sent) {
     return (
-      <div className="domain-component email-draft">
+      <div className="email-draft">
         <div className="email-success">
           <span className="success-icon">✉️</span>
           <p>Email opened in your mail app!</p>
@@ -97,18 +97,15 @@ export function EmailDraft({
   }
 
   return (
-    <div className="domain-component email-draft">
-      <header className="component-header">
-        <span className="type-icon">✉️</span>
-        <div className="type-info">
-          <h2>Compose Email</h2>
-          <span className="hint">Edit and send via your email app</span>
-        </div>
-      </header>
+    <div className="email-draft">
+      <div className="email-header">
+        <span className="email-icon">✉️</span>
+        <span className="email-title">Compose Email</span>
+      </div>
 
-      <div className="component-body">
+      <div className="email-fields">
         <div className="email-field">
-          <label>To:</label>
+          <div className="email-field-label">To</div>
           <input
             type="text"
             value={to}
@@ -119,7 +116,7 @@ export function EmailDraft({
 
         {showCc ? (
           <div className="email-field">
-            <label>CC:</label>
+            <div className="email-field-label">CC</div>
             <input
               type="text"
               value={cc}
@@ -128,13 +125,13 @@ export function EmailDraft({
             />
           </div>
         ) : (
-          <button className="show-cc-btn" onClick={() => setShowCc(true)}>
+          <button className="btn btn-secondary" onClick={() => setShowCc(true)}>
             + Add CC
           </button>
         )}
 
         <div className="email-field">
-          <label>Subject:</label>
+          <div className="email-field-label">Subject</div>
           <input
             type="text"
             value={subject}
@@ -143,8 +140,8 @@ export function EmailDraft({
           />
         </div>
 
-        <div className="email-field email-body">
-          <label>Message:</label>
+        <div className="email-body">
+          <div className="email-field-label">Message</div>
           <textarea
             value={body}
             onChange={e => setBody(e.target.value)}
@@ -154,7 +151,7 @@ export function EmailDraft({
         </div>
       </div>
 
-      <div className="action-bar">
+      <div className="email-actions">
         <button className="btn btn-secondary" onClick={handleCopy}>
           Copy to Clipboard
         </button>

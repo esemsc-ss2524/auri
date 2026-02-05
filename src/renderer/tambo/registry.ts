@@ -97,15 +97,21 @@ export const smartFormSchema = z.object({
 
 export const smartListSchema = z.object({
   title: z.string().describe('List title'),
+  description: z.string().optional().describe('Optional list description'),
   items: z.array(z.object({
     id: z.string().describe('Unique item identifier'),
     primary: z.string().describe('Primary text'),
     secondary: z.string().optional().describe('Secondary text'),
-    icon: z.string().optional().describe('Icon name or emoji'),
-    metadata: z.record(z.unknown()).optional().describe('Additional item data'),
+    icon: z.string().optional().describe('Optional icon (single character or short string)'),
+    selected: z.boolean().optional().describe('Whether this item is selected'),
+    metadata: z.array(z.object({
+      key: z.string().describe('Metadata key'),
+      value: z.string().describe('Metadata value'),
+    })).optional().describe('Optional metadata as key/value pairs'),
   })).describe('List items'),
   selectionMode: z.enum(['none', 'single', 'multi']).optional().describe('Selection mode'),
   editable: z.boolean().optional().describe('Whether items can be edited'),
+  allowAdd: z.boolean().optional().describe('Whether user can add new items'),
   actions: z.array(z.object({
     id: z.string(),
     label: z.string(),
@@ -114,12 +120,10 @@ export const smartListSchema = z.object({
 });
 
 export const emailDraftSchema = z.object({
-  to: z.string().optional().describe('Recipient email address'),
-  cc: z.string().optional().describe('CC recipients'),
-  bcc: z.string().optional().describe('BCC recipients'),
+  to: z.array(z.string()).optional().describe('Recipient email addresses'),
+  cc: z.array(z.string()).optional().describe('CC recipients'),
   subject: z.string().optional().describe('Email subject'),
   body: z.string().optional().describe('Email body content'),
-  replyTo: z.string().optional().describe('Reply-to address'),
 });
 
 export const workflowCardSchema = z.object({
@@ -132,9 +136,13 @@ export const workflowCardSchema = z.object({
     status: z.enum(['pending', 'current', 'completed', 'skipped']).describe('Step status'),
     action: z.object({
       type: z.string(),
-      payload: z.record(z.unknown()).optional(),
+      payload: z.array(z.object({
+        key: z.string(),
+        value: z.string(),
+      })).optional(),
     }).optional().describe('Action to execute for this step'),
   })).describe('Workflow steps'),
+  interactive: z.boolean().optional().describe('Whether steps are clickable'),
 });
 
 /**
