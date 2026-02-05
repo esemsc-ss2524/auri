@@ -44,10 +44,6 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
     isReady: false,
   });
 
-  useEffect(() => {
-    activeWindowIdRef.current = state.activeWindowId;
-  }, [state.activeWindowId]);
-
   // Initialize window context and load initial state
   useEffect(() => {
     if (!window.auriAPI?.window || !window.auriAPI?.state) {
@@ -58,7 +54,9 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
 
     // Get initial state
     window.auriAPI.state.get().then((initialState) => {
-      setState(initialState as SharedState);
+      const sharedState = initialState as SharedState;
+      activeWindowIdRef.current = sharedState.activeWindowId;
+      setState(sharedState);
     });
 
     // Get window info
@@ -70,13 +68,17 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
     const unsubInit = window.auriAPI.window.onInit((info) => {
       setWindowContext({ windowInfo: info, isReady: true });
       if (info.sharedState) {
-        setState(info.sharedState as SharedState);
+        const sharedState = info.sharedState as SharedState;
+        activeWindowIdRef.current = sharedState.activeWindowId;
+        setState(sharedState);
       }
     });
 
     // Listen for state updates from other windows
     const unsubState = window.auriAPI.state.onUpdate((newState) => {
-      setState(newState as SharedState);
+      const sharedState = newState as SharedState;
+      activeWindowIdRef.current = sharedState.activeWindowId;
+      setState(sharedState);
     });
 
     return () => {
@@ -88,6 +90,9 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
   // Update state and broadcast to other windows
   const updateState = useCallback((partial: Partial<SharedState>) => {
     setState((prev) => ({ ...prev, ...partial }));
+    if (Object.prototype.hasOwnProperty.call(partial, 'activeWindowId')) {
+      activeWindowIdRef.current = partial.activeWindowId;
+    }
     window.auriAPI?.state?.update(partial);
   }, []);
 
@@ -97,7 +102,6 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
     if (!windowId) return;
 
     const onFocus = () => {
-      activeWindowIdRef.current = windowId;
       updateState({ activeWindowId: windowId });
     };
 
