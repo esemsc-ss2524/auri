@@ -55,7 +55,7 @@ export function HandwritingOcr({
       .filter(Boolean);
 
     const extractedTasks = lines
-      .filter((line) => /^(-|\*|\d+[.)])\s+/.test(line) || line.length < 120)
+      .filter((line) => /^(-|\*|\d+[.)])\s+/.test(line))
       .slice(0, 30)
       .map((line) => {
         const text = line.replace(/^(-|\*|\d+[.)])\s+/, '').trim();

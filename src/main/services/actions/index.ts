@@ -190,10 +190,10 @@ export async function executeAction(type: string, payload: unknown): Promise<Act
         const insecure = parsed.protocol === 'http:';
 
         const verdict = insecure
-          ? 'This link uses http (not https).'
+          ? 'Basic check: this link uses http (not https). Treat it as untrusted and avoid entering any sensitive information.'
           : usesShortener
-            ? 'This looks like a shortened link. Consider expanding it before opening.'
-            : 'No obvious issues detected.';
+            ? 'Basic check: this looks like a shortened link. Consider expanding it first and treat it as untrusted until you recognize the destination.'
+            : 'Basic check: no obvious issues detected from the text alone. This does not guarantee the link is safe.';
 
         return {
           success: true,
@@ -280,14 +280,46 @@ export async function executeAction(type: string, payload: unknown): Promise<Act
           return collapsed.replace(/[^a-zA-Z0-9 _\-]/g, '').slice(0, 64) || 'Saved';
         };
 
+        const resolvedSource = path.resolve(sourcePath);
+        const allowedScreenshotsDir = path.resolve(os.homedir(), 'Pictures', 'Screenshots');
+
+        const isUnderDir = (child: string, parent: string): boolean => {
+          const normalizedParent = parent.endsWith(path.sep) ? parent : `${parent}${path.sep}`;
+          return child === parent || child.startsWith(normalizedParent);
+        };
+
+        if (!isUnderDir(resolvedSource, allowedScreenshotsDir)) {
+          return { success: false, error: 'Invalid source path for file save' };
+        }
+
+        let sourceStat;
+        try {
+          sourceStat = await fs.lstat(resolvedSource);
+        } catch {
+          return { success: false, error: 'Source file does not exist' };
+        }
+
+        if (!sourceStat.isFile()) {
+          return { success: false, error: 'Source path is not a file' };
+        }
+
+        if (sourceStat.isSymbolicLink()) {
+          return { success: false, error: 'Source path must not be a symlink' };
+        }
+
+        const supportedExts = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+        const sourceExt = path.extname(resolvedSource).toLowerCase();
+        if (!supportedExts.has(sourceExt)) {
+          return { success: false, error: 'Unsupported file type for save' };
+        }
+
         const baseDir = path.join(os.homedir(), 'Pictures', 'Auri');
         const dir = path.join(baseDir, safeSegment(folder), subfolder ? safeSegment(subfolder) : '');
         await ensureDir(dir);
 
-        const ext = path.extname(sourcePath) || '.png';
-        const fileName = `auri-${Date.now()}${ext}`;
+        const fileName = `auri-${Date.now()}${sourceExt}`;
         const destPath = path.join(dir, fileName);
-        await fs.copyFile(sourcePath, destPath);
+        await fs.copyFile(resolvedSource, destPath);
 
         return {
           success: true,

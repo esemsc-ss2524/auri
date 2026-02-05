@@ -25,7 +25,20 @@ export async function appendToJsonlCollection(
   entry: Record<string, unknown>,
 ): Promise<string> {
   const dir = await ensureAuriDataDir();
-  const filePath = path.join(dir, fileName);
+  const DEFAULT_MAX_BYTES = 10 * 1024 * 1024; // 10MB
+  const basePath = path.join(dir, fileName);
+  let filePath = basePath;
+
+  try {
+    const stat = await fs.stat(basePath);
+    if (stat.isFile() && stat.size > DEFAULT_MAX_BYTES) {
+      const ext = path.extname(basePath) || '.jsonl';
+      const stem = path.basename(basePath, ext);
+      filePath = path.join(dir, `${stem}-${Date.now()}${ext}`);
+    }
+  } catch {
+    // File does not exist yet
+  }
 
   const enriched: Record<string, unknown> = {
     ...entry,

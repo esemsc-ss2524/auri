@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { TamboComponent } from '@tambo-ai/react';
 import { withInteractable } from '@tambo-ai/react';
+import type { ComponentType as ReactComponentType } from 'react';
 
 // Import domain components
 import { EventToCalendar } from '../components/domain/EventToCalendar';
@@ -612,7 +613,7 @@ export function getComponentForType(classificationType: string): string {
  * Get the interactable component for a classification type
  */
 export function getInteractableForType(classificationType: string) {
-  const typeToInteractable: Record<string, any> = {
+  const typeToInteractable: Record<string, ReactComponentType<any>> = {
     event: InteractableEvent,
     checklist: InteractableChecklist,
     receipt: InteractableReceipt,

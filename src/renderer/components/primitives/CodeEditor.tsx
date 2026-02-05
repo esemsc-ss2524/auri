@@ -12,6 +12,9 @@ export interface CodeEditorProps {
 }
 
 function escapeHtml(text: string): string {
+  // This is designed to safely escape code for display inside a text-only container.
+  // Keep any future usage of this output limited to `dangerouslySetInnerHTML` where the
+  // HTML is treated as text content (not attributes).
   return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

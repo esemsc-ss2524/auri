@@ -148,6 +148,59 @@ function InteractableContent({
   const props = analysis.props;
   const interactableId = `auri-${classificationType}`;
 
+  const asMemeCategory = (value: unknown) => {
+    return value === 'reaction'
+      || value === 'relatable'
+      || value === 'wholesome'
+      || value === 'cursed'
+      ? value
+      : 'other';
+  };
+
+  const asMathDifficulty = (value: unknown) => {
+    return value === 'elementary'
+      || value === 'high-school'
+      || value === 'undergraduate'
+      || value === 'graduate'
+      ? value
+      : undefined;
+  };
+
+  const asAvailability = (value: unknown) => {
+    return value === 'in-stock' || value === 'out-of-stock' || value === 'limited'
+      ? value
+      : undefined;
+  };
+
+  const asSocialPlatform = (value: unknown) => {
+    return value === 'twitter'
+      || value === 'instagram'
+      || value === 'linkedin'
+      || value === 'reddit'
+      || value === 'facebook'
+      ? value
+      : 'other';
+  };
+
+  const asQrType = (value: unknown) => {
+    return value === 'url'
+      || value === 'wifi'
+      || value === 'contact'
+      || value === 'text'
+      ? value
+      : 'other';
+  };
+
+  const asHandwritingType = (value: unknown) => {
+    return value === 'meeting-notes'
+      || value === 'ideas'
+      || value === 'todo'
+      || value === 'sketch'
+      || value === 'reminder'
+      ? value
+      : undefined;
+  };
+
   // Render the appropriate interactable component
   switch (classificationType) {
     case 'event':
@@ -204,7 +257,7 @@ function InteractableContent({
           template={props.template as string}
           tags={(props.tags as string[]) || []}
           source={props.source as string}
-          category={props.category as any}
+          category={asMemeCategory(props.category)}
           onAction={onAction}
         />
       );
@@ -230,7 +283,7 @@ function InteractableContent({
           interactableId={interactableId}
           equations={(props.equations as any[]) || []}
           context={props.context as string}
-          difficulty={props.difficulty as any}
+          difficulty={asMathDifficulty(props.difficulty)}
           onAction={onAction}
         />
       );
@@ -269,7 +322,7 @@ function InteractableContent({
           price={{ amount: safeAmount, currency: safeCurrency, originalPrice: rawPrice?.originalPrice }}
           rating={props.rating as number}
           reviews={props.reviews as number}
-          availability={props.availability as any}
+          availability={asAvailability(props.availability)}
           merchant={props.merchant as string}
           productUrl={props.productUrl as string}
           features={(props.features as string[]) || []}
@@ -282,7 +335,7 @@ function InteractableContent({
       return (
         <InteractableSocialPost
           interactableId={interactableId}
-          platform={(props.platform as any) || 'other'}
+          platform={asSocialPlatform(props.platform)}
           author={props.author as string}
           username={props.username as string}
           content={(props.content as string) || ''}
@@ -298,7 +351,7 @@ function InteractableContent({
       return (
         <InteractableQRCode
           interactableId={interactableId}
-          type={(props.type as any) || 'other'}
+          type={asQrType(props.type)}
           content={(props.content as string) || ''}
           decodedUrl={props.decodedUrl as string}
           onAction={onAction}
@@ -314,7 +367,7 @@ function InteractableContent({
           language={props.language as string}
           containsDiagrams={props.containsDiagrams as boolean}
           containsLists={props.containsLists as boolean}
-          suggestedType={props.suggestedType as any}
+          suggestedType={asHandwritingType(props.suggestedType)}
           corrections={props.corrections as any}
           onAction={onAction}
         />
