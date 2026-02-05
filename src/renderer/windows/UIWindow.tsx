@@ -227,11 +227,11 @@ export function UIWindow() {
           type: seedAnalysis.classification.type,
           confidence: seedAnalysis.classification.confidence,
           component: seedAnalysis.component,
-          extractedData: compactedProps,
+          extractedDataSummary: compactedProps,
           extractedDataPreview: seedPropsPreview,
           extractedDataPreviewTruncated: seedPreviewTruncated,
           extractedDataNote:
-            'extractedData is a compact primitive-only summary; use extractedDataPreview for raw JSON (possibly truncated).',
+            'extractedDataSummary is a compact primitive-only summary; use extractedDataPreview for raw JSON (possibly truncated).',
           message: seedAnalysis.message,
         }),
       }),
@@ -241,7 +241,7 @@ export function UIWindow() {
       }),
       currentComponent: () => ({
         key: 'currentComponent',
-        value: `The user is working on a follow-up task window. The original screenshot analysis was: ${seedPropsPreview}. Help them complete the follow-up task UI and refine it through conversation.`,
+        value: `The user is working on a follow-up task window. The ${seedPreviewTruncated ? 'truncated preview of the original screenshot analysis' : 'original screenshot analysis'} was: ${seedPropsPreview}. Help them complete the follow-up task UI and refine it through conversation.`,
       }),
     };
     return helpers;
