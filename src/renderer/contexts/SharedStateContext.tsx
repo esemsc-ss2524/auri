@@ -101,25 +101,39 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
     const windowId = windowContext.windowInfo?.id;
     if (!windowId) return;
 
+    let deactivateTimeout: number | undefined;
+
     const onFocus = () => {
+      if (deactivateTimeout) {
+        window.clearTimeout(deactivateTimeout);
+        deactivateTimeout = undefined;
+      }
       updateState({ activeWindowId: windowId });
     };
 
     const onDeactivate = () => {
-      if (activeWindowIdRef.current !== windowId) return;
-      updateState({ activeWindowId: undefined });
+      if (deactivateTimeout) {
+        window.clearTimeout(deactivateTimeout);
+      }
+
+      deactivateTimeout = window.setTimeout(() => {
+        deactivateTimeout = undefined;
+        if (activeWindowIdRef.current !== windowId) return;
+        updateState({ activeWindowId: undefined });
+      }, 0);
     };
 
     window.addEventListener('focus', onFocus);
     window.addEventListener('blur', onDeactivate);
-    window.addEventListener('beforeunload', onDeactivate);
     if (typeof document !== 'undefined' && document.hasFocus()) {
       onFocus();
     }
     return () => {
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('blur', onDeactivate);
-      window.removeEventListener('beforeunload', onDeactivate);
+      if (deactivateTimeout) {
+        window.clearTimeout(deactivateTimeout);
+      }
     };
   }, [updateState, windowContext.windowInfo?.id]);
 
