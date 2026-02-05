@@ -12,7 +12,7 @@ export interface WorkflowStep {
   /** Action to trigger when step is activated */
   action?: {
     type: string;
-    payload?: Array<{ key: string; value: string }>;
+    payload?: Record<string, unknown>;
   };
 }
 
@@ -44,6 +44,10 @@ export function WorkflowCard({
   const steps = stepsState || initialSteps || [];
   const setSteps = (updated: WorkflowStep[]) => setStepsState(updated);
 
+  const currentStepIndex = steps.findIndex(s => s.status === 'current');
+  const completedCount = steps.filter(s => s.status === 'completed').length;
+  const progress = steps.length > 0 ? (completedCount / steps.length) * 100 : 0;
+
   const handleStepClick = (step: WorkflowStep, index: number) => {
     if (!interactive) return;
 
@@ -58,14 +62,7 @@ export function WorkflowCard({
     setSteps(updatedSteps);
 
     if (step.action) {
-      const payload = step.action.payload
-        ? step.action.payload.reduce<Record<string, string>>((acc, entry) => {
-            acc[entry.key] = entry.value;
-            return acc;
-          }, {})
-        : undefined;
-
-      onAction?.(step.action.type, payload);
+      onAction?.(step.action.type, step.action.payload);
     } else {
       onAction?.('workflow:step', { step, index });
     }
@@ -104,55 +101,70 @@ export function WorkflowCard({
   };
 
   return (
-    <div className="workflow-card">
-      <div className="workflow-header">
-        <div className="workflow-title">{title}</div>
-        {description && <div className="workflow-description">{description}</div>}
-      </div>
+    <div className="domain-component workflow-card">
+      <header className="component-header">
+        <span className="type-icon">🔄</span>
+        <div className="type-info">
+          <h2>{title}</h2>
+          {description && <span className="hint">{description}</span>}
+        </div>
+      </header>
 
-      <div className="workflow-steps">
-        {steps.map((step, index) => (
-          <div
-            key={step.id}
-            className={`workflow-step ${step.status} ${interactive ? 'interactive' : ''}`}
-            onClick={() => handleStepClick(step, index)}
-          >
-            <div className="step-indicator">
-              {step.status === 'completed' ? '✓' :
-               step.status === 'skipped' ? '–' :
-               step.status === 'current' ? '●' : '○'}
-            </div>
-            <div className="step-content">
-              <div className="step-title">{step.title}</div>
-              {step.description && (
-                <div className="step-description">{step.description}</div>
-              )}
-
-              {step.status === 'current' && interactive && (
-                <div className="step-actions">
-                  <button
-                    className="step-action"
-                    onClick={e => {
-                      e.stopPropagation();
-                      handleCompleteStep(index);
-                    }}
-                  >
-                    Mark Complete
-                  </button>
-                  <button
-                    className="step-action"
-                    onClick={e => {
-                      e.stopPropagation();
-                      handleSkipStep(index);
-                    }}
-                  >
-                    Skip
-                  </button>
-                </div>
-              )}
-            </div>
+      <div className="component-body">
+        {/* Progress bar */}
+        <div className="workflow-progress">
+          <div className="progress-bar">
+            <div className="progress-fill" style={{ width: `${progress}%` }} />
           </div>
-        ))}
+          <span className="progress-text">{completedCount} of {steps.length} complete</span>
+        </div>
+
+        {/* Steps */}
+        <div className="workflow-steps">
+          {steps.map((step, index) => (
+            <div
+              key={step.id}
+              className={`workflow-step ${step.status} ${interactive ? 'interactive' : ''}`}
+              onClick={() => handleStepClick(step, index)}
+            >
+              <div className="step-indicator">
+                {step.status === 'completed' ? '✓' :
+                 step.status === 'skipped' ? '–' :
+                 step.status === 'current' ? '●' : '○'}
+              </div>
+              <div className="step-content">
+                <div className="step-title">{step.title}</div>
+                {step.description && (
+                  <div className="step-description">{step.description}</div>
+                )}
+
+                {/* Actions for current step */}
+                {step.status === 'current' && interactive && (
+                  <div className="step-actions">
+                    <button
+                      className="btn-small btn-primary"
+                      onClick={e => {
+                        e.stopPropagation();
+                        handleCompleteStep(index);
+                      }}
+                    >
+                      Mark Complete
+                    </button>
+                    <button
+                      className="btn-small"
+                      onClick={e => {
+                        e.stopPropagation();
+                        handleSkipStep(index);
+                      }}
+                    >
+                      Skip
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

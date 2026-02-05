@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
 
 /**
@@ -23,8 +23,6 @@ export interface SmartFormProps {
   fields: FormField[];
   /** Submit button label */
   submitLabel?: string;
-  /** Action to send back via `onAction` when form is submitted */
-  actionType?: string;
   /** Called when form is submitted */
   onAction?: (actionId: string, payload?: unknown) => void;
 }
@@ -38,7 +36,6 @@ export function SmartForm({
   description,
   fields: initialFields,
   submitLabel = 'Submit',
-  actionType,
   onAction,
 }: SmartFormProps) {
   const [fieldsState] = useTamboComponentState('fields', initialFields);
@@ -51,16 +48,6 @@ export function SmartForm({
     return initial;
   });
   const [submitted, setSubmitted] = useState(false);
-
-  useEffect(() => {
-    setValues(prev => {
-      const next: Record<string, string> = {};
-      for (const field of fields) {
-        next[field.id] = prev[field.id] ?? field.defaultValue ?? '';
-      }
-      return next;
-    });
-  }, [fields]);
 
   const handleChange = (fieldId: string, value: string) => {
     setValues(prev => ({ ...prev, [fieldId]: value }));
@@ -75,12 +62,12 @@ export function SmartForm({
     }
 
     setSubmitted(true);
-    onAction?.(actionType || 'form:submit', { title, values });
+    onAction?.('form:submit', { title, values });
   };
 
   if (submitted) {
     return (
-      <div className="smart-form">
+      <div className="domain-component smart-form">
         <div className="form-success">
           <span className="success-icon">✓</span>
           <p>Form submitted successfully!</p>
@@ -90,53 +77,58 @@ export function SmartForm({
   }
 
   return (
-    <div className="smart-form">
-      <div className="form-header">
-        <div className="form-title">{title}</div>
-        {description && <div className="form-description">{description}</div>}
+    <div className="domain-component smart-form">
+      <header className="component-header">
+        <span className="type-icon">📝</span>
+        <div className="type-info">
+          <h2>{title}</h2>
+          {description && <span className="hint">{description}</span>}
+        </div>
+      </header>
+
+      <div className="component-body">
+        <div className="form-fields">
+          {fields.map(field => (
+            <div key={field.id} className="form-field">
+              <label htmlFor={field.id}>
+                {field.label}
+                {field.required && <span className="required">*</span>}
+              </label>
+
+              {field.type === 'textarea' ? (
+                <textarea
+                  id={field.id}
+                  value={values[field.id] || ''}
+                  onChange={e => handleChange(field.id, e.target.value)}
+                  placeholder={field.placeholder}
+                  rows={3}
+                />
+              ) : field.type === 'select' ? (
+                <select
+                  id={field.id}
+                  value={values[field.id] || ''}
+                  onChange={e => handleChange(field.id, e.target.value)}
+                >
+                  <option value="">Select...</option>
+                  {field.options?.map(opt => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id={field.id}
+                  type={field.type}
+                  value={values[field.id] || ''}
+                  onChange={e => handleChange(field.id, e.target.value)}
+                  placeholder={field.placeholder}
+                />
+              )}
+            </div>
+          ))}
+        </div>
       </div>
 
-      <div className="form-fields">
-        {fields.map(field => (
-          <div key={field.id} className="form-field">
-            <label className="field-label" htmlFor={field.id}>
-              {field.label}
-              {field.required && <span className="required">*</span>}
-            </label>
-
-            {field.type === 'textarea' ? (
-              <textarea
-                id={field.id}
-                value={values[field.id] || ''}
-                onChange={e => handleChange(field.id, e.target.value)}
-                placeholder={field.placeholder}
-                rows={3}
-              />
-            ) : field.type === 'select' ? (
-              <select
-                id={field.id}
-                value={values[field.id] || ''}
-                onChange={e => handleChange(field.id, e.target.value)}
-              >
-                <option value="">Select...</option>
-                {field.options?.map(opt => (
-                  <option key={opt} value={opt}>{opt}</option>
-                ))}
-              </select>
-            ) : (
-              <input
-                id={field.id}
-                type={field.type}
-                value={values[field.id] || ''}
-                onChange={e => handleChange(field.id, e.target.value)}
-                placeholder={field.placeholder}
-              />
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div className="form-submit">
+      <div className="action-bar">
         <button className="btn btn-primary" onClick={handleSubmit}>
           {submitLabel}
         </button>

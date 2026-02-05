@@ -1,13 +1,7 @@
-import { GoogleGenerativeAI, type GenerativeModel } from '@google/generative-ai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import fs from 'fs/promises';
 import path from 'path';
-import { z } from 'zod';
 import type { NextStep, ActionNextStep, UINextStep } from '../../shared/types';
-import {
-  CAPABILITY_MANIFEST,
-  ALLOWED_ACTION_TYPES,
-  ALLOWED_UI_TYPES,
-} from '../../shared/capabilities';
 
 /**
  * Classification types for screenshots
@@ -55,6 +49,30 @@ export interface AnalysisResult {
   /** Next steps the user can take */
   nextSteps?: NextStep[];
 }
+
+/**
+ * Capability manifest for the planning layer
+ * Predefined UIs are specialized windows; generative UI is for dynamic composition
+ */
+const CAPABILITY_MANIFEST = {
+  actions: [
+    { type: 'calendar:create', description: 'Create a calendar event (.ics file)' },
+    { type: 'tasks:create', description: 'Create tasks/todos in markdown format' },
+    { type: 'expense:log', description: 'Log an expense to CSV tracker' },
+    { type: 'flashcards:export', description: 'Export flashcards to Anki format' },
+    { type: 'copy', description: 'Copy text to clipboard' },
+    { type: 'search', description: 'Search the web for more information' },
+  ],
+  // Predefined UI types - complex specialized windows
+  predefinedUIs: [
+    { type: 'journey-planner', description: 'Open journey planner with interactive map to plan travel to a location' },
+  ],
+  // Generative UI - Tambo composes from primitives (SmartForm, SmartList, EmailDraft, etc.)
+  generativeUI: {
+    description: 'Open a generative task window where AI creates the UI from components (forms, lists, email drafts, workflows)',
+    components: ['SmartForm', 'SmartList', 'EmailDraft', 'WorkflowCard'],
+  },
+};
 
 /**
  * LLM Service using Gemini 2.5 Flash Lite for screenshot analysis
@@ -140,14 +158,7 @@ export class LLMService {
         ],
         message: "I had trouble analyzing this screenshot. Please try again or take a clearer photo.",
         nextSteps: [
-          {
-            id: 'action:dismiss:Dismiss',
-            kind: 'action',
-            actionType: 'dismiss',
-            label: 'Dismiss',
-            payload: {},
-            primary: false,
-          },
+          { kind: 'action', actionType: 'dismiss', label: 'Dismiss', payload: {}, primary: false },
         ],
       };
     }
@@ -156,7 +167,7 @@ export class LLMService {
   /**
    * LAYER 2: Plan next steps based on extracted data and capabilities
    */
-  private async planNextSteps(model: GenerativeModel, analysis: AnalysisResult): Promise<NextStep[]> {
+  private async planNextSteps(model: any, analysis: AnalysisResult): Promise<NextStep[]> {
     const planningPrompt = `Based on the following extracted data, suggest 2-4 helpful next steps the user might want to take.
 
 EXTRACTED DATA:
@@ -233,38 +244,18 @@ Respond with ONLY valid JSON array (no markdown):
    * Parse next steps from LLM response
    */
   private parseNextSteps(text: string, analysis: AnalysisResult): NextStep[] {
-    const jsonStr = this.stripCodeFences(text);
-    const maxResponseChars = 20_000;
-    if (jsonStr.length > maxResponseChars) {
-      console.warn('Planning response exceeded size limit, falling back to defaults');
-      return this.getDefaultNextSteps(analysis);
+    let jsonStr = text.trim();
+
+    // Remove markdown code blocks if present
+    if (jsonStr.startsWith('```json')) {
+      jsonStr = jsonStr.slice(7);
+    } else if (jsonStr.startsWith('```')) {
+      jsonStr = jsonStr.slice(3);
     }
-
-    const rawActionStepSchema = z
-      .object({
-        kind: z.literal('action'),
-        actionType: z.string(),
-        label: z.string().optional(),
-        payload: z.unknown().optional(),
-        primary: z.boolean().optional(),
-      })
-      .passthrough();
-
-    const rawUiStepSchema = z
-      .object({
-        kind: z.literal('ui'),
-        uiType: z.string(),
-        label: z.string().optional(),
-        data: z.unknown().optional(),
-        primary: z.boolean().optional(),
-      })
-      .passthrough();
-
-    const maxSteps = 4;
-    const maxLabelLength = 80;
-    const maxJsonChars = 8_000;
-
-    const steps: NextStep[] = [];
+    if (jsonStr.endsWith('```')) {
+      jsonStr = jsonStr.slice(0, -3);
+    }
+    jsonStr = jsonStr.trim();
 
     try {
       const parsed = JSON.parse(jsonStr);
@@ -272,59 +263,42 @@ Respond with ONLY valid JSON array (no markdown):
         throw new Error('Expected array');
       }
 
-      for (const raw of parsed) {
-        if (steps.length >= maxSteps) break;
+      // Validate and normalize each step
+      const predefinedTypes = CAPABILITY_MANIFEST.predefinedUIs.map(u => u.type);
 
-        const action = rawActionStepSchema.safeParse(raw);
-        if (action.success) {
-          const actionType = action.data.actionType.trim();
-          if (!ALLOWED_ACTION_TYPES.has(actionType as any)) continue;
-
-          const label = this.capString(
-            (action.data.label || this.defaultActionLabel(actionType)).trim(),
-            maxLabelLength
-          );
-
-          steps.push({
-            id: this.actionStepId(actionType, label),
+      return parsed.map((step: any) => {
+        if (step.kind === 'action') {
+          return {
             kind: 'action',
-            actionType: actionType as ActionNextStep['actionType'],
-            label,
-            payload: this.capJsonObject(action.data.payload, maxJsonChars),
-            primary: action.data.primary === true,
-          });
-          continue;
-        }
-
-        const ui = rawUiStepSchema.safeParse(raw);
-        if (ui.success) {
-          const uiType = ui.data.uiType.trim();
-          if (!ALLOWED_UI_TYPES.has(uiType as any)) continue;
-
-          const label = this.capString(
-            (ui.data.label || this.defaultUiLabel(uiType)).trim(),
-            maxLabelLength
-          );
-
-          steps.push({
-            id: this.uiStepId(uiType, label),
+            actionType: step.actionType || 'dismiss',
+            label: step.label || 'Action',
+            payload: step.payload || {},
+            primary: step.primary === true,
+          } as ActionNextStep;
+        } else if (step.kind === 'ui') {
+          // Check if it's a predefined UI type or generative
+          const uiType = predefinedTypes.includes(step.uiType) ? step.uiType : 'generative';
+          return {
             kind: 'ui',
-            uiType: uiType as UINextStep['uiType'],
-            label,
-            data: this.capJsonObject(ui.data.data, maxJsonChars),
-            primary: ui.data.primary === true,
-          });
+            uiType,
+            label: step.label || 'Open',
+            data: step.data || {},
+            primary: step.primary === true,
+          } as UINextStep;
         }
-      }
+        // Default to action
+        return {
+          kind: 'action',
+          actionType: 'dismiss',
+          label: step.label || 'Dismiss',
+          payload: {},
+          primary: false,
+        } as ActionNextStep;
+      }).slice(0, 4); // Max 4 steps
     } catch (error) {
       console.error('Failed to parse next steps:', error);
       return this.getDefaultNextSteps(analysis);
     }
-
-    this.ensureCriticalNextSteps(steps, analysis);
-    this.ensureDismissNextStep(steps);
-
-    return steps.slice(0, maxSteps);
   }
 
   /**
@@ -337,101 +311,90 @@ Respond with ONLY valid JSON array (no markdown):
     switch (analysis.classification.type) {
       case 'event':
         steps.push({
-          id: 'action:calendar:create:Add to Calendar',
           kind: 'action',
           actionType: 'calendar:create',
           label: 'Add to Calendar',
-          payload: this.calendarPayload(props),
+          payload: props,
           primary: true,
         });
         // If event has location, add journey planning
-        if (typeof props.location === 'string' && props.location.trim()) {
+        if (props.location) {
           steps.push({
-            id: 'ui:journey-planner:Plan Journey',
             kind: 'ui',
             uiType: 'journey-planner',
             label: 'Plan Journey',
             data: {
               destination: props.location,
-              eventTitle: typeof props.title === 'string' ? props.title : undefined,
-              eventDate: typeof props.date === 'string' ? props.date : undefined,
-              eventTime: typeof props.time === 'string' ? props.time : undefined,
+              eventTitle: props.title,
+              eventDate: props.date,
+              eventTime: props.time,
             },
           });
         }
         // Add share option via generative UI
         steps.push({
-          id: 'ui:generative:Share Event',
           kind: 'ui',
           uiType: 'generative',
           label: 'Share Event',
           data: {
             task: 'Help the user share this event with friends or contacts',
-            context: this.calendarPayload(props),
+            context: props,
           },
         });
         break;
 
       case 'checklist':
         steps.push({
-          id: 'action:tasks:create:Create Tasks',
           kind: 'action',
           actionType: 'tasks:create',
           label: 'Create Tasks',
-          payload: this.tasksPayload(props),
+          payload: props,
           primary: true,
         });
         break;
 
       case 'receipt':
         steps.push({
-          id: 'action:expense:log:Log Expense',
           kind: 'action',
           actionType: 'expense:log',
           label: 'Log Expense',
-          payload: this.expensePayload(props),
+          payload: props,
           primary: true,
         });
         // Add expense report option
         steps.push({
-          id: 'ui:generative:Create Expense Report',
           kind: 'ui',
           uiType: 'generative',
           label: 'Create Expense Report',
           data: {
             task: 'Help create an expense report including this receipt',
-            context: this.expensePayload(props),
+            context: props,
           },
         });
         break;
 
       case 'note':
         steps.push({
-          id: 'action:flashcards:export:Export Flashcards',
           kind: 'action',
           actionType: 'flashcards:export',
           label: 'Export Flashcards',
-          payload: this.flashcardsPayload(props),
+          payload: props,
           primary: true,
         });
         break;
 
       default:
         steps.push({
-          id: 'action:copy:Copy Text',
           kind: 'action',
           actionType: 'copy',
           label: 'Copy Text',
-          payload: {
-            text: this.capString(typeof props.extractedText === 'string' ? props.extractedText : '', 4_000),
-          },
+          payload: { text: props.extractedText || '' },
           primary: true,
         });
     }
 
     // Always add dismiss
     steps.push({
-      id: 'action:dismiss:Dismiss',
       kind: 'action',
       actionType: 'dismiss',
       label: 'Dismiss',
@@ -439,192 +402,6 @@ Respond with ONLY valid JSON array (no markdown):
     });
 
     return steps;
-  }
-
-  private stripCodeFences(text: string): string {
-    let jsonStr = text.trim();
-    if (jsonStr.startsWith('```json')) {
-      jsonStr = jsonStr.slice(7);
-    } else if (jsonStr.startsWith('```')) {
-      jsonStr = jsonStr.slice(3);
-    }
-    if (jsonStr.endsWith('```')) {
-      jsonStr = jsonStr.slice(0, -3);
-    }
-    return jsonStr.trim();
-  }
-
-  private capString(value: string, maxLen: number): string {
-    if (value.length <= maxLen) return value;
-    return value.slice(0, maxLen);
-  }
-
-  private capJsonObject(value: unknown, maxChars: number): Record<string, unknown> {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-    try {
-      const serialized = JSON.stringify(value);
-      if (serialized.length > maxChars) return {};
-      return value as Record<string, unknown>;
-    } catch {
-      return {};
-    }
-  }
-
-  private actionStepId(actionType: string, label: string): string {
-    return `action:${actionType}:${label}`;
-  }
-
-  private uiStepId(uiType: string, label: string): string {
-    return `ui:${uiType}:${label}`;
-  }
-
-  private defaultActionLabel(actionType: string): string {
-    switch (actionType) {
-      case 'calendar:create':
-        return 'Add to Calendar';
-      case 'tasks:create':
-        return 'Create Tasks';
-      case 'expense:log':
-        return 'Log Expense';
-      case 'flashcards:export':
-        return 'Export Flashcards';
-      case 'copy':
-        return 'Copy Text';
-      case 'search':
-        return 'Search';
-      case 'dismiss':
-        return 'Dismiss';
-      default:
-        return 'Action';
-    }
-  }
-
-  private defaultUiLabel(uiType: string): string {
-    if (uiType === 'generative') return 'Open Task';
-    if (uiType === 'journey-planner') return 'Plan Journey';
-    return 'Open';
-  }
-
-  private ensureCriticalNextSteps(steps: NextStep[], analysis: AnalysisResult) {
-    const location = (analysis.props as any)?.location;
-    const hasLocation = typeof location === 'string' && location.trim().length > 0;
-    if (!hasLocation) return;
-
-    const hasJourney = steps.some(s => s.kind === 'ui' && s.uiType === 'journey-planner');
-    if (hasJourney) return;
-
-    const step: UINextStep = {
-      id: 'ui:journey-planner:Plan Journey',
-      kind: 'ui',
-      uiType: 'journey-planner',
-      label: 'Plan Journey',
-      data: { destination: location },
-      primary: false,
-    };
-
-    this.appendStepWithRoom(steps, step, 4);
-  }
-
-  private ensureDismissNextStep(steps: NextStep[]) {
-    const hasDismiss = steps.some(s => s.kind === 'action' && s.actionType === 'dismiss');
-    if (hasDismiss) return;
-
-    const dismiss: ActionNextStep = {
-      id: 'action:dismiss:Dismiss',
-      kind: 'action',
-      actionType: 'dismiss',
-      label: 'Dismiss',
-      payload: {},
-      primary: false,
-    };
-    this.appendStepWithRoom(steps, dismiss, 4);
-  }
-
-  private appendStepWithRoom(steps: NextStep[], step: NextStep, max: number) {
-    if (steps.some(s => s.id === step.id)) return;
-    if (steps.length < max) {
-      steps.push(step);
-      return;
-    }
-
-    const dropIndex = [...steps]
-      .reverse()
-      .findIndex(s => !s.primary && !(s.kind === 'action' && s.actionType === 'dismiss'));
-
-    if (dropIndex >= 0) {
-      const idx = steps.length - 1 - dropIndex;
-      steps.splice(idx, 1);
-    } else {
-      steps.pop();
-    }
-
-    steps.push(step);
-  }
-
-  private calendarPayload(props: Record<string, unknown>): Record<string, unknown> {
-    return {
-      title: typeof props.title === 'string' ? this.capString(props.title, 200) : undefined,
-      date: typeof props.date === 'string' ? this.capString(props.date, 50) : undefined,
-      time: typeof props.time === 'string' ? this.capString(props.time, 50) : undefined,
-      location: typeof props.location === 'string' ? this.capString(props.location, 200) : undefined,
-      description: typeof props.description === 'string' ? this.capString(props.description, 2_000) : undefined,
-    };
-  }
-
-  private tasksPayload(props: Record<string, unknown>): Record<string, unknown> {
-    const rawItems = Array.isArray(props.items) ? props.items : [];
-    const items = rawItems
-      .slice(0, 50)
-      .map(i => {
-        if (!i || typeof i !== 'object' || Array.isArray(i)) return null;
-        const text = (i as any).text;
-        const completed = (i as any).completed;
-        if (typeof text !== 'string') return null;
-        return {
-          text: this.capString(text, 400),
-          completed: completed === true,
-        };
-      })
-      .filter(Boolean);
-
-    return {
-      title: typeof props.title === 'string' ? this.capString(props.title, 200) : undefined,
-      items,
-      dueDate: typeof props.dueDate === 'string' ? this.capString(props.dueDate, 50) : undefined,
-    };
-  }
-
-  private expensePayload(props: Record<string, unknown>): Record<string, unknown> {
-    return {
-      merchant: typeof props.merchant === 'string' ? this.capString(props.merchant, 200) : undefined,
-      total: typeof props.total === 'number' ? props.total : undefined,
-      currency: typeof props.currency === 'string' ? this.capString(props.currency, 10) : undefined,
-      date: typeof props.date === 'string' ? this.capString(props.date, 50) : undefined,
-      category: typeof props.category === 'string' ? this.capString(props.category, 50) : undefined,
-    };
-  }
-
-  private flashcardsPayload(props: Record<string, unknown>): Record<string, unknown> {
-    const rawCards = Array.isArray(props.cards) ? props.cards : [];
-    const cards = rawCards
-      .slice(0, 50)
-      .map(c => {
-        if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
-        const front = (c as any).front;
-        const back = (c as any).back;
-        if (typeof front !== 'string' || typeof back !== 'string') return null;
-        return {
-          front: this.capString(front, 1_000),
-          back: this.capString(back, 2_000),
-        };
-      })
-      .filter(Boolean);
-
-    return {
-      topic: typeof props.topic === 'string' ? this.capString(props.topic, 200) : undefined,
-      cards,
-      source: typeof props.source === 'string' ? this.capString(props.source, 200) : undefined,
-    };
   }
 
   /**
