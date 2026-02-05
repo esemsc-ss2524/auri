@@ -62,7 +62,6 @@ const auriAPI: AuriAPI = {
 
     // Signal that the renderer has mounted and registered IPC handlers
     rendererReady: () => {
-      console.debug('Sending window:rendererReady');
       ipcRenderer.send('window:rendererReady');
     },
 
