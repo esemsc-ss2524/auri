@@ -37,7 +37,12 @@ export type ComponentType =
   | 'ChecklistToTasks'
   | 'ReceiptToExpense'
   | 'NoteToFlashcards'
-  | 'GenericContent';
+  | 'GenericContent'
+  // New composable primitives
+  | 'SmartForm'
+  | 'SmartList'
+  | 'EmailDraft'
+  | 'WorkflowCard';
 
 /**
  * Suggested action for the UI
@@ -63,7 +68,33 @@ export interface AnalysisResult {
   rawText?: string;
   /** Natural language message describing the analysis - used as initial Tambo message */
   message: string;
+  /** Next steps the user can take */
+  nextSteps?: NextStep[];
 }
+
+/**
+ * Capability manifest for the planning layer
+ * Predefined UIs are specialized windows; generative UI is for dynamic composition
+ */
+const CAPABILITY_MANIFEST = {
+  actions: [
+    { type: 'calendar:create', description: 'Create a calendar event (.ics file)' },
+    { type: 'tasks:create', description: 'Create tasks/todos in markdown format' },
+    { type: 'expense:log', description: 'Log an expense to CSV tracker' },
+    { type: 'flashcards:export', description: 'Export flashcards to Anki format' },
+    { type: 'copy', description: 'Copy text to clipboard' },
+    { type: 'search', description: 'Search the web for more information' },
+  ],
+  // Predefined UI types - complex specialized windows
+  predefinedUIs: [
+    { type: 'journey-planner', description: 'Open journey planner with interactive map to plan travel to a location' },
+  ],
+  // Generative UI - Tambo composes from primitives (SmartForm, SmartList, EmailDraft, etc.)
+  generativeUI: {
+    description: 'Open a generative task window where AI creates the UI from components (forms, lists, email drafts, workflows)',
+    components: ['SmartForm', 'SmartList', 'EmailDraft', 'WorkflowCard'],
+  },
+};
 
 /**
  * LLM Service using Gemini 2.5 Flash Lite for screenshot analysis
@@ -79,6 +110,9 @@ export class LLMService {
 
   /**
    * Analyze a screenshot and return classification + extracted data
+   * Two-layer approach:
+   * 1. Understanding layer: Extract data from screenshot (low temp, stable)
+   * 2. Planning layer: Suggest next steps based on capabilities (more creative)
    */
   async analyze(imagePath: string): Promise<AnalysisResult> {
     // Read and encode the image
@@ -92,18 +126,16 @@ export class LLMService {
     // Get the model
     const model = this.genAI.getGenerativeModel({ model: this.modelName });
 
-    // Build the prompt
-    const prompt = this.buildPrompt();
-
     console.log(`Analyzing screenshot with Gemini: ${imagePath}`);
 
     try {
-      // Send to Gemini
-      const result = await model.generateContent({
+      // LAYER 1: Understanding - Extract data from screenshot
+      const understandingPrompt = this.buildPrompt();
+      const understandingResult = await model.generateContent({
         contents: [{
           role: 'user',
           parts: [
-            { text: prompt },
+            { text: understandingPrompt },
             {
               inlineData: {
                 mimeType,
@@ -114,14 +146,19 @@ export class LLMService {
         }],
         generationConfig: {
           maxOutputTokens: 2000,
-          temperature: 0.1, // Low temperature for more consistent classification
+          temperature: 0.1, // Low temperature for consistent extraction
         },
       });
 
-      const response = result.response;
-      const text = response.text();
+      const understandingText = understandingResult.response.text();
+      console.log('Layer 1 (Understanding) response:', understandingText);
 
-      console.log('Gemini raw response:', text);
+      // Parse the understanding response
+      const parsed = this.parseResponse(understandingText);
+
+      // LAYER 2: Planning - Suggest next steps based on extracted data
+      const nextSteps = await this.planNextSteps(model, parsed);
+      parsed.nextSteps = nextSteps;
 
       // Parse the JSON response
       const parsed = this.parseResponse(text);
@@ -160,8 +197,251 @@ export class LLMService {
           { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
         ],
         message: "I had trouble analyzing this screenshot. Please try again or take a clearer photo.",
+        nextSteps: [
+          { kind: 'action', actionType: 'dismiss', label: 'Dismiss', payload: {}, primary: false },
+        ],
       };
     }
+  }
+
+  /**
+   * LAYER 2: Plan next steps based on extracted data and capabilities
+   */
+  private async planNextSteps(model: any, analysis: AnalysisResult): Promise<NextStep[]> {
+    const planningPrompt = `Based on the following extracted data, suggest 2-4 helpful next steps the user might want to take.
+
+EXTRACTED DATA:
+Type: ${analysis.classification.type}
+Component: ${analysis.component}
+Props: ${JSON.stringify(analysis.props, null, 2)}
+Message: ${analysis.message}
+
+AVAILABLE CAPABILITIES:
+
+Actions (run immediately, no new UI):
+${CAPABILITY_MANIFEST.actions.map(a => `- ${a.type}: ${a.description}`).join('\n')}
+
+Predefined UIs (specialized windows):
+${CAPABILITY_MANIFEST.predefinedUIs.map(u => `- ${u.type}: ${u.description}`).join('\n')}
+
+Generative UI (AI composes the interface from primitives):
+- generative: ${CAPABILITY_MANIFEST.generativeUI.description}
+  Available components: ${CAPABILITY_MANIFEST.generativeUI.components.join(', ')}
+
+RULES:
+1. For events/content with a physical location: ALWAYS include "journey-planner" UI step
+2. For content that could be shared/emailed: include "generative" UI step with task description
+3. Include the most relevant action as the primary step
+4. Be creative with "generative" UI - describe the task and Tambo will compose the UI
+
+Respond with ONLY valid JSON array (no markdown):
+[
+  {
+    "kind": "action",
+    "actionType": "calendar:create",
+    "label": "Add to Calendar",
+    "payload": { /* relevant data from props */ },
+    "primary": true
+  },
+  {
+    "kind": "ui",
+    "uiType": "journey-planner",
+    "label": "Plan Journey",
+    "data": { "destination": "location from props", "eventTitle": "...", "eventTime": "..." },
+    "primary": false
+  },
+  {
+    "kind": "ui",
+    "uiType": "generative",
+    "label": "Share with Friends",
+    "data": { "task": "Create a shareable summary and let user pick contacts to share with", "context": { /* relevant props */ } },
+    "primary": false
+  }
+]`;
+
+    try {
+      const result = await model.generateContent({
+        contents: [{ role: 'user', parts: [{ text: planningPrompt }] }],
+        generationConfig: {
+          maxOutputTokens: 1000,
+          temperature: 0.4, // Slightly higher temp for creative suggestions
+        },
+      });
+
+      const text = result.response.text();
+      console.log('Layer 2 (Planning) response:', text);
+
+      // Parse and validate next steps
+      return this.parseNextSteps(text, analysis);
+    } catch (error) {
+      console.error('Planning layer error:', error);
+      // Return default next steps based on classification
+      return this.getDefaultNextSteps(analysis);
+    }
+  }
+
+  /**
+   * Parse next steps from LLM response
+   */
+  private parseNextSteps(text: string, analysis: AnalysisResult): NextStep[] {
+    let jsonStr = text.trim();
+
+    // Remove markdown code blocks if present
+    if (jsonStr.startsWith('```json')) {
+      jsonStr = jsonStr.slice(7);
+    } else if (jsonStr.startsWith('```')) {
+      jsonStr = jsonStr.slice(3);
+    }
+    if (jsonStr.endsWith('```')) {
+      jsonStr = jsonStr.slice(0, -3);
+    }
+    jsonStr = jsonStr.trim();
+
+    try {
+      const parsed = JSON.parse(jsonStr);
+      if (!Array.isArray(parsed)) {
+        throw new Error('Expected array');
+      }
+
+      // Validate and normalize each step
+      const predefinedTypes = CAPABILITY_MANIFEST.predefinedUIs.map(u => u.type);
+
+      return parsed.map((step: any) => {
+        if (step.kind === 'action') {
+          return {
+            kind: 'action',
+            actionType: step.actionType || 'dismiss',
+            label: step.label || 'Action',
+            payload: step.payload || {},
+            primary: step.primary === true,
+          } as ActionNextStep;
+        } else if (step.kind === 'ui') {
+          // Check if it's a predefined UI type or generative
+          const uiType = predefinedTypes.includes(step.uiType) ? step.uiType : 'generative';
+          return {
+            kind: 'ui',
+            uiType,
+            label: step.label || 'Open',
+            data: step.data || {},
+            primary: step.primary === true,
+          } as UINextStep;
+        }
+        // Default to action
+        return {
+          kind: 'action',
+          actionType: 'dismiss',
+          label: step.label || 'Dismiss',
+          payload: {},
+          primary: false,
+        } as ActionNextStep;
+      }).slice(0, 4); // Max 4 steps
+    } catch (error) {
+      console.error('Failed to parse next steps:', error);
+      return this.getDefaultNextSteps(analysis);
+    }
+  }
+
+  /**
+   * Get default next steps based on classification
+   */
+  private getDefaultNextSteps(analysis: AnalysisResult): NextStep[] {
+    const steps: NextStep[] = [];
+    const props = analysis.props;
+
+    switch (analysis.classification.type) {
+      case 'event':
+        steps.push({
+          kind: 'action',
+          actionType: 'calendar:create',
+          label: 'Add to Calendar',
+          payload: props,
+          primary: true,
+        });
+        // If event has location, add journey planning
+        if (props.location) {
+          steps.push({
+            kind: 'ui',
+            uiType: 'journey-planner',
+            label: 'Plan Journey',
+            data: {
+              destination: props.location,
+              eventTitle: props.title,
+              eventDate: props.date,
+              eventTime: props.time,
+            },
+          });
+        }
+        // Add share option via generative UI
+        steps.push({
+          kind: 'ui',
+          uiType: 'generative',
+          label: 'Share Event',
+          data: {
+            task: 'Help the user share this event with friends or contacts',
+            context: props,
+          },
+        });
+        break;
+
+      case 'checklist':
+        steps.push({
+          kind: 'action',
+          actionType: 'tasks:create',
+          label: 'Create Tasks',
+          payload: props,
+          primary: true,
+        });
+        break;
+
+      case 'receipt':
+        steps.push({
+          kind: 'action',
+          actionType: 'expense:log',
+          label: 'Log Expense',
+          payload: props,
+          primary: true,
+        });
+        // Add expense report option
+        steps.push({
+          kind: 'ui',
+          uiType: 'generative',
+          label: 'Create Expense Report',
+          data: {
+            task: 'Help create an expense report including this receipt',
+            context: props,
+          },
+        });
+        break;
+
+      case 'note':
+        steps.push({
+          kind: 'action',
+          actionType: 'flashcards:export',
+          label: 'Export Flashcards',
+          payload: props,
+          primary: true,
+        });
+        break;
+
+      default:
+        steps.push({
+          kind: 'action',
+          actionType: 'copy',
+          label: 'Copy Text',
+          payload: { text: props.extractedText || '' },
+          primary: true,
+        });
+    }
+
+    // Always add dismiss
+    steps.push({
+      kind: 'action',
+      actionType: 'dismiss',
+      label: 'Dismiss',
+      payload: {},
+    });
+
+    return steps;
   }
 
   /**

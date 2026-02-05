@@ -21,6 +21,64 @@ export interface AnalysisResult {
   nextSteps?: NextStep[];
   /** Natural language message describing the analysis - used as initial Tambo message */
   message: string;
+  /** Next steps the user can take - actions run in place, UI spawns new windows */
+  nextSteps?: NextStep[];
+}
+
+// Next step types - deterministic routing
+export type NextStep = ActionNextStep | UINextStep;
+
+export interface ActionNextStep {
+  kind: 'action';
+  actionType: string; // e.g., 'calendar:create', 'tasks:create', 'expense:log'
+  label: string;
+  payload: Record<string, unknown>;
+  primary?: boolean;
+}
+
+/**
+ * Predefined UI types - complex UIs that need their own specialized implementation
+ * New predefined UIs can be added here as the app grows
+ */
+export type PredefinedUIType = 'journey-planner'; // Add more as needed: 'calendar-view', 'email-composer', etc.
+
+export interface UINextStep {
+  kind: 'ui';
+  /**
+   * UI type determines how the window is rendered:
+   * - Predefined types (like 'journey-planner'): Spawn specialized window with custom implementation
+   * - 'generative': Spawn a Tambo window where AI generates/composes the UI from primitives
+   */
+  uiType: PredefinedUIType | 'generative';
+  label: string;
+  /** Data passed to the UI window */
+  data: Record<string, unknown>;
+  primary?: boolean;
+}
+
+// Capability manifest - what Auri can do (used for LLM planning)
+export interface CapabilityManifest {
+  actions: ActionCapability[];
+  uiTypes: UICapability[];
+  components: ComponentCapability[];
+}
+
+export interface ActionCapability {
+  type: string;
+  description: string;
+  payloadSchema: Record<string, unknown>;
+}
+
+export interface UICapability {
+  type: 'map' | 'tambo';
+  description: string;
+  dataSchema: Record<string, unknown>;
+}
+
+export interface ComponentCapability {
+  name: string;
+  description: string;
+  propsSchema: Record<string, unknown>;
 }
 
 // Action definition
