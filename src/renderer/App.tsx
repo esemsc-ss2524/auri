@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { TamboProvider, useTamboThreadInput, useTamboThread } from '@tambo-ai/react';
 import type { ContextHelpers } from '@tambo-ai/react';
-import type { ScreenshotData, OverlayStatus, AnalysisResult } from '../shared/types';
+import type { ScreenshotData, OverlayStatus, AnalysisResult, NextStep, UIWindowData } from '../shared/types';
 import {
   tamboComponents,
   InteractableEvent,
@@ -12,6 +12,12 @@ import {
 } from './tambo/registry';
 import { TamboRenderer } from './components/TamboRenderer';
 import { MapWindow } from './windows/MapWindow';
+import { UIWindow } from './windows/UIWindow';
+import { useSharedState } from './contexts/SharedStateContext';
+import {
+  buildDefaultNextStepActionPayload,
+  sanitizeNextStepPayload,
+} from '../shared/nextStepPayload';
 
 // Tambo API key from environment (injected via preload or vite env)
 const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_TAMBO_API_KEY || '';
@@ -25,16 +31,20 @@ const EMPTY_CONTEXT_HELPERS: ContextHelpers = {};
 /**
  * Minimized chat input for refinements
  */
-function RefinementChat() {
+function RefinementChat({
+  nextSteps,
+  onNextStep,
+}: {
+  nextSteps?: NextStep[];
+  onNextStep: (step: NextStep) => void;
+}) {
   const { value, setValue, submit, isPending } = useTamboThreadInput();
   const { thread } = useTamboThread();
-  const [isExpanded, setIsExpanded] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (value.trim() && !isPending) {
       submit();
-      setIsExpanded(true); // Expand to show response
     }
   };
 
@@ -54,6 +64,25 @@ function RefinementChat() {
       <div className="chat-header">
         <span>Chat to refine</span>
       </div>
+
+      {Array.isArray(nextSteps) && nextSteps.length > 0 && (
+        <div className="next-steps">
+          <div className="next-steps-title">Next steps</div>
+          <div className="next-steps-buttons">
+            {nextSteps.slice(0, 3).map((step) => (
+              <button
+                key={step.id}
+                type="button"
+                className="next-step-btn"
+                onClick={() => onNextStep(step)}
+                disabled={isPending}
+              >
+                {step.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Conversation history - always present to push input to bottom */}
       <div className="chat-history">
@@ -177,6 +206,8 @@ function OverlayApp() {
   const [error, setError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
+  const { state: sharedState, windowContext } = useSharedState();
+
   useEffect(() => {
     console.log('App mounted, checking for auriAPI...');
 
@@ -212,7 +243,17 @@ function OverlayApp() {
         }
       });
 
+      const readyTimeoutId = window.setTimeout(() => {
+        const rendererReady = window.auriAPI?.window?.rendererReady;
+        if (!rendererReady) {
+          console.warn('rendererReady API not available; overlay init may be delayed');
+          return;
+        }
+        rendererReady();
+      }, 0);
+
       return () => {
+        window.clearTimeout(readyTimeoutId);
         unsubscribe();
       };
     } else {
@@ -284,6 +325,334 @@ function OverlayApp() {
       setError(err instanceof Error ? err.message : 'Unknown error');
       setStatus('error');
     }
+  };
+
+  const handleNextStep = async (step: NextStep) => {
+    if (!window.auriAPI) return;
+
+    if (step.kind === 'action') {
+      const getStringProp = (key: string): string | undefined => {
+        const value = (analysis?.props as Record<string, unknown> | undefined)?.[key];
+        return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+      };
+
+      const title = getStringProp('title');
+      const merchant = getStringProp('merchant');
+      const topic = getStringProp('topic');
+      const location = getStringProp('location');
+      const fallbackText = title || merchant || topic || analysis?.message;
+
+      const defaultPayloadForAction = () => {
+        switch (step.actionId) {
+          case 'search':
+            return { text: fallbackText || '' };
+          case 'copy':
+            return {
+              text: JSON.stringify(
+                {
+                  title,
+                  location,
+                  merchant,
+                  topic,
+                  date: getStringProp('date'),
+                  time: getStringProp('time'),
+                },
+                null,
+                2,
+              ).slice(0, 2000),
+            };
+          case 'maps:open':
+            return { destination: location || '' };
+          case 'calendar:create':
+          case 'tasks:create':
+          case 'expense:log':
+          case 'flashcards:export':
+            return (
+              buildDefaultNextStepActionPayload(step.actionId, analysis) ??
+              analysis?.props
+            );
+          default:
+            return undefined;
+        }
+      };
+
+      const rawActionPayload = step.payload ?? defaultPayloadForAction();
+      const actionPayload = sanitizeNextStepPayload(rawActionPayload);
+
+      // Next-step payloads can come from the LLM or local defaults; either way we sanitize and then
+      // normalize into a minimal per-action payload before calling into the main process.
+
+      if (rawActionPayload !== undefined && actionPayload === undefined) {
+        console.warn('Next step payload discarded after sanitization', {
+          actionId: step.actionId,
+          stepId: step.id,
+          rawPayloadType: typeof rawActionPayload,
+        });
+        setActionMessage('The details for that action were invalid and had to be discarded.');
+        return;
+      }
+
+      if (actionPayload === undefined || actionPayload === null) {
+        console.warn('Next step missing action payload', {
+          actionId: step.actionId,
+          stepId: step.id,
+        });
+        setActionMessage('Missing details for that action.');
+        return;
+      }
+
+      const normalizeAndValidateActionPayload = ():
+        | { payload: unknown }
+        | { error: string } => {
+        const asObject = (value: unknown): Record<string, unknown> | null => {
+          if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+          return value as Record<string, unknown>;
+        };
+
+        const getNonEmptyString = (obj: Record<string, unknown>, key: string): string | undefined => {
+          const value = obj[key];
+          if (typeof value !== 'string') return undefined;
+          const trimmed = value.trim();
+          return trimmed ? trimmed.slice(0, 512) : undefined;
+        };
+
+        const getOptionalNumber = (obj: Record<string, unknown>, key: string): number | undefined => {
+          const value = obj[key];
+          if (typeof value === 'number' && Number.isFinite(value)) return value;
+          if (typeof value === 'string') {
+            const n = Number(value);
+            if (Number.isFinite(n)) return n;
+          }
+          return undefined;
+        };
+
+        switch (step.actionId) {
+          case 'search': {
+            const text = typeof actionPayload === 'string'
+              ? actionPayload
+              : asObject(actionPayload)?.text;
+            if (typeof text !== 'string' || !text.trim()) {
+              return { error: 'Nothing to search.' };
+            }
+            return { payload: { text: text.trim() } };
+          }
+
+          case 'maps:open': {
+            const destination = typeof actionPayload === 'string'
+              ? actionPayload
+              : asObject(actionPayload)?.destination;
+            if (typeof destination !== 'string' || !destination.trim()) {
+              return { error: 'No destination found for maps.' };
+            }
+            return { payload: { destination: destination.trim() } };
+          }
+
+          case 'calendar:create': {
+            const obj = asObject(actionPayload);
+            const title = typeof actionPayload === 'string'
+              ? actionPayload
+              : obj?.title;
+            if (typeof title !== 'string' || !title.trim()) {
+              return { error: 'No event title found.' };
+            }
+
+            const payload: Record<string, unknown> = {
+              title: title.trim(),
+            };
+
+            if (obj) {
+              const date = getNonEmptyString(obj, 'date');
+              const time = getNonEmptyString(obj, 'time');
+              const location = getNonEmptyString(obj, 'location');
+              const description = getNonEmptyString(obj, 'description');
+              const organizer = getNonEmptyString(obj, 'organizer');
+              const url = getNonEmptyString(obj, 'url');
+
+              if (date) payload.date = date;
+              if (time) payload.time = time;
+              if (location) payload.location = location;
+              if (description) payload.description = description;
+              if (organizer) payload.organizer = organizer;
+              if (url) payload.url = url;
+            }
+
+            return { payload };
+          }
+
+          case 'tasks:create': {
+            const obj = asObject(actionPayload);
+            if (!obj) return { error: 'No tasks found to create.' };
+            const rawItems = obj?.items;
+            if (!Array.isArray(rawItems) || rawItems.length === 0) {
+              return { error: 'No tasks found to create.' };
+            }
+
+            const normalizePriority = (
+              value: unknown,
+            ): 'low' | 'medium' | 'high' | undefined => {
+              if (typeof value !== 'string') return undefined;
+              const trimmed = value.trim().toLowerCase();
+              return trimmed === 'low' || trimmed === 'medium' || trimmed === 'high'
+                ? trimmed
+                : undefined;
+            };
+
+            const normalizedItems = rawItems
+              .slice(0, 20)
+              .map((item) => {
+                if (typeof item === 'string') {
+                  const text = item.trim();
+                  return text ? { text, completed: false } : null;
+                }
+                if (!item || typeof item !== 'object') return null;
+                const entry = item as { text?: unknown; completed?: unknown; priority?: unknown };
+                const text = typeof entry.text === 'string' ? entry.text.trim() : '';
+                if (!text) return null;
+                const priority = normalizePriority(entry.priority);
+                return {
+                  text,
+                  completed: typeof entry.completed === 'boolean' ? entry.completed : false,
+                  ...(priority ? { priority } : {}),
+                };
+              })
+              .filter((item): item is NonNullable<typeof item> => item !== null);
+
+            if (normalizedItems.length === 0) {
+              return { error: 'No tasks found to create.' };
+            }
+
+            const title = getNonEmptyString(obj, 'title');
+            const dueDate = getNonEmptyString(obj, 'dueDate');
+            const payload: Record<string, unknown> = {
+              items: normalizedItems,
+            };
+            if (title) payload.title = title;
+            if (dueDate) payload.dueDate = dueDate;
+
+            return { payload };
+          }
+
+          case 'expense:log': {
+            const obj = asObject(actionPayload);
+            if (!obj) return { error: 'Missing expense details.' };
+
+            const merchant = getNonEmptyString(obj, 'merchant');
+            const total = getOptionalNumber(obj, 'total');
+            if (!merchant || total == null || total < 0) {
+              return { error: 'Missing expense details.' };
+            }
+
+            const rawItems = Array.isArray(obj.items) ? obj.items : [];
+            const items = rawItems
+              .slice(0, 20)
+              .map((item) => {
+                if (!item || typeof item !== 'object') return null;
+                const entry = item as Record<string, unknown>;
+                const name = getNonEmptyString(entry, 'name');
+                const price = getOptionalNumber(entry, 'price');
+                if (!name || price == null || price < 0) return null;
+
+                const quantity = getOptionalNumber(entry, 'quantity');
+                return {
+                  name,
+                  price,
+                  ...(quantity !== undefined && Number.isInteger(quantity) && quantity >= 1
+                    ? { quantity }
+                    : {}),
+                };
+              })
+              .filter((item): item is NonNullable<typeof item> => item !== null);
+
+            const payload: Record<string, unknown> = {
+              merchant,
+              total,
+            };
+
+            const currency = getNonEmptyString(obj, 'currency');
+            const date = getNonEmptyString(obj, 'date');
+            const category = getNonEmptyString(obj, 'category');
+            const paymentMethod = getNonEmptyString(obj, 'paymentMethod');
+
+            if (currency) payload.currency = currency;
+            if (date) payload.date = date;
+            if (items.length > 0) payload.items = items;
+            if (category) payload.category = category;
+            if (paymentMethod) payload.paymentMethod = paymentMethod;
+
+            return { payload };
+          }
+
+          case 'flashcards:export': {
+            const obj = asObject(actionPayload);
+            if (!obj) return { error: 'No flashcards found to export.' };
+            const rawCards = obj.cards;
+            if (!Array.isArray(rawCards) || rawCards.length === 0) {
+              return { error: 'No flashcards found to export.' };
+            }
+
+            const cards = rawCards
+              .slice(0, 20)
+              .map((card) => {
+                if (!card || typeof card !== 'object') return null;
+                const entry = card as Record<string, unknown>;
+                const front = getNonEmptyString(entry, 'front');
+                const back = getNonEmptyString(entry, 'back');
+                if (!front || !back) return null;
+
+                const rawTags = Array.isArray(entry.tags) ? entry.tags : [];
+                const tags = rawTags
+                  .slice(0, 20)
+                  .map((tag) => (typeof tag === 'string' ? tag.trim().slice(0, 128) : ''))
+                  .filter(Boolean);
+
+                return {
+                  front,
+                  back,
+                  ...(tags.length > 0 ? { tags } : {}),
+                };
+              })
+              .filter((card): card is NonNullable<typeof card> => card !== null);
+
+            if (cards.length === 0) {
+              return { error: 'No flashcards found to export.' };
+            }
+
+            const topic = getNonEmptyString(obj, 'topic');
+            const source = getNonEmptyString(obj, 'source');
+
+            const payload: Record<string, unknown> = { cards };
+            if (topic) payload.topic = topic;
+            if (source) payload.source = source;
+
+            return { payload };
+          }
+
+          default:
+            return { payload: actionPayload };
+        }
+      };
+
+      const validated = normalizeAndValidateActionPayload();
+      if ('error' in validated) {
+        setActionMessage(validated.error);
+        return;
+      }
+
+      await handleAction(step.actionId, validated.payload);
+      return;
+    }
+
+    if (step.uiType === 'map') {
+      await window.auriAPI.window.spawn('map', step.data);
+      return;
+    }
+
+    await window.auriAPI.window.spawn('ui', {
+      title: step.title ?? step.label,
+      instruction: step.instruction,
+      seedAnalysis: analysis ?? undefined,
+      screenshotPath: screenshot?.path,
+    } satisfies UIWindowData);
   };
 
   // Create context helpers to pass Gemini analysis to Tambo
@@ -394,6 +763,11 @@ function OverlayApp() {
   // Render with Tambo when API key is available
   // Layout: Horizontal - component on left, chat on right
   if (TAMBO_ENABLED) {
+    const windowId = windowContext.windowInfo?.id;
+    const activeWindowId = sharedState.activeWindowId;
+    const isFocused = typeof document !== 'undefined' && document.hasFocus();
+    const isActive = isFocused || !activeWindowId || !windowId || activeWindowId === windowId;
+
     return (
       <TamboProvider
         apiKey={TAMBO_API_KEY}
@@ -411,9 +785,11 @@ function OverlayApp() {
             </main>
 
             {/* Right side - chat panel */}
-            <aside className="chat-panel">
-              <RefinementChat />
-            </aside>
+            {isActive && (
+              <aside className="chat-panel">
+                <RefinementChat nextSteps={analysis.nextSteps} onNextStep={handleNextStep} />
+              </aside>
+            )}
           </div>
 
           <footer className="overlay-footer">
@@ -461,6 +837,10 @@ export function App() {
 
   if (hash.startsWith('#/map')) {
     return <MapWindow />;
+  }
+
+  if (hash.startsWith('#/ui')) {
+    return <UIWindow />;
   }
 
   return <OverlayApp />;

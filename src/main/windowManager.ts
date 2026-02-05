@@ -5,7 +5,7 @@ import path from 'path';
 const isDev = process.env.NODE_ENV === 'development' || !require('electron').app.isPackaged;
 
 // Window types supported by Auri
-export type WindowType = 'overlay' | 'chat' | 'map' | 'debug';
+export type WindowType = 'overlay' | 'chat' | 'map' | 'ui' | 'debug';
 
 export interface ManagedWindow {
   id: number;
@@ -31,6 +31,7 @@ const WINDOW_DEFAULTS: Record<WindowType, { width: number; height: number }> = {
   overlay: { width: 720, height: 480 },
   chat: { width: 320, height: 500 },
   map: { width: 500, height: 400 },
+  ui: { width: 640, height: 480 },
   debug: { width: 400, height: 300 },
 };
 
@@ -52,6 +53,7 @@ export class WindowManager {
   private options: Required<WindowManagerOptions>;
   private preloadPath: string;
   private sharedState: SharedState = {};
+  private overlayInitPending: Set<number> = new Set();
 
   constructor(preloadPath: string, options: WindowManagerOptions = {}) {
     this.preloadPath = preloadPath;
@@ -121,6 +123,12 @@ export class WindowManager {
       };
     });
 
+    ipcMain.on('window:rendererReady', (event) => {
+      const window = BrowserWindow.fromWebContents(event.sender);
+      if (!window) return;
+      this.handleRendererReady(window.id);
+    });
+
     // Close window
     ipcMain.on('window:close', (event, windowId?: number) => {
       const targetId = windowId ?? BrowserWindow.fromWebContents(event.sender)?.id;
@@ -136,6 +144,43 @@ export class WindowManager {
         window.setSize(width, height);
       }
     });
+  }
+
+  private handleRendererReady(windowId: number): void {
+    const managed = this.windows.get(windowId);
+    if (!managed || managed.window.isDestroyed()) return;
+
+    if (managed.type !== 'overlay') return;
+    if (!managed.screenshotPath) return;
+
+    const sendOverlayInit = () => {
+      if (managed.window.isDestroyed()) return;
+
+      managed.window.webContents.send('screenshot:new', {
+        path: managed.screenshotPath,
+        timestamp: Date.now(),
+      });
+
+      managed.window.webContents.send('window:init', {
+        type: 'overlay',
+        id: managed.window.id,
+        data: { screenshotPath: managed.screenshotPath },
+      });
+    };
+
+    if (managed.window.webContents.isLoading()) {
+      if (managed.window.isDestroyed()) return;
+      if (this.overlayInitPending.has(windowId)) return;
+      this.overlayInitPending.add(windowId);
+
+      managed.window.webContents.once('did-finish-load', () => {
+        this.overlayInitPending.delete(windowId);
+        sendOverlayInit();
+      });
+      return;
+    }
+
+    sendOverlayInit();
   }
 
   /**
@@ -191,26 +236,27 @@ export class WindowManager {
       },
     });
 
+    // Track the window early so renderer-ready signals can be handled immediately.
+    const managed: ManagedWindow = {
+      id: window.id,
+      type: 'overlay',
+      window,
+      screenshotPath,
+      createdAt: Date.now(),
+    };
+    this.windows.set(window.id, managed);
+
     // Load the renderer
-    if (isDev) {
-      window.loadURL('http://localhost:5173');
-    } else {
-      window.loadFile(path.join(__dirname, '../../renderer/index.html'));
-    }
-
-    // Send screenshot data after the window loads
-    window.webContents.on('did-finish-load', () => {
-      window.webContents.send('screenshot:new', {
-        path: screenshotPath,
-        timestamp: Date.now(),
-      });
-
-      // Also send window init info
-      window.webContents.send('window:init', {
-        type: 'overlay',
-        id: window.id,
-        data: { screenshotPath },
-      });
+    const loadPromise = isDev
+      ? window.loadURL('http://localhost:5173')
+      : window.loadFile(path.join(__dirname, '../../renderer/index.html'));
+    void loadPromise.catch((error) => {
+      console.error('Failed to load overlay renderer:', error);
+      this.windows.delete(window.id);
+      this.overlayInitPending.delete(window.id);
+      if (!window.isDestroyed()) {
+        window.close();
+      }
     });
 
     // Keyboard shortcuts
@@ -223,19 +269,10 @@ export class WindowManager {
       }
     });
 
-    // Track the window
-    const managed: ManagedWindow = {
-      id: window.id,
-      type: 'overlay',
-      window,
-      screenshotPath,
-      createdAt: Date.now(),
-    };
-    this.windows.set(window.id, managed);
-
     // Clean up when window is closed
     window.on('closed', () => {
       this.windows.delete(window.id);
+      this.overlayInitPending.delete(window.id);
       // Also close any child windows
       this.closeChildWindows(window.id);
       console.log(`Window ${window.id} closed, ${this.windows.size} remaining`);
@@ -342,6 +379,8 @@ export class WindowManager {
         return '#/chat';
       case 'map':
         return '#/map';
+      case 'ui':
+        return '#/ui';
       case 'debug':
         return '#/debug';
       default:

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useRef, type ReactNode } from 'react';
 import type { WindowInfo, WindowType } from '../../shared/types';
 
 /**
@@ -7,6 +7,7 @@ import type { WindowInfo, WindowType } from '../../shared/types';
 export interface SharedState {
   screenshotPath?: string;
   analysis?: unknown;
+  activeWindowId?: number;
   [key: string]: unknown;
 }
 
@@ -37,6 +38,7 @@ const SharedStateContext = createContext<SharedStateContextValue | null>(null);
 
 export function SharedStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SharedState>({});
+  const activeWindowIdRef = useRef<number | undefined>(undefined);
   const [windowContext, setWindowContext] = useState<WindowContext>({
     windowInfo: null,
     isReady: false,
@@ -52,7 +54,9 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
 
     // Get initial state
     window.auriAPI.state.get().then((initialState) => {
-      setState(initialState as SharedState);
+      const sharedState = initialState as SharedState;
+      activeWindowIdRef.current = sharedState.activeWindowId;
+      setState(sharedState);
     });
 
     // Get window info
@@ -64,13 +68,17 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
     const unsubInit = window.auriAPI.window.onInit((info) => {
       setWindowContext({ windowInfo: info, isReady: true });
       if (info.sharedState) {
-        setState(info.sharedState as SharedState);
+        const sharedState = info.sharedState as SharedState;
+        activeWindowIdRef.current = sharedState.activeWindowId;
+        setState(sharedState);
       }
     });
 
     // Listen for state updates from other windows
     const unsubState = window.auriAPI.state.onUpdate((newState) => {
-      setState(newState as SharedState);
+      const sharedState = newState as SharedState;
+      activeWindowIdRef.current = sharedState.activeWindowId;
+      setState(sharedState);
     });
 
     return () => {
@@ -82,8 +90,54 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
   // Update state and broadcast to other windows
   const updateState = useCallback((partial: Partial<SharedState>) => {
     setState((prev) => ({ ...prev, ...partial }));
+    if (Object.prototype.hasOwnProperty.call(partial, 'activeWindowId')) {
+      activeWindowIdRef.current = partial.activeWindowId;
+    }
     window.auriAPI?.state?.update(partial);
   }, []);
+
+  // Publish focus changes so other windows can collapse their chat UIs.
+  useEffect(() => {
+    const windowId = windowContext.windowInfo?.id;
+    if (!windowId) return;
+
+    let deactivateTimeout: number | undefined;
+
+    const onFocus = () => {
+      if (deactivateTimeout) {
+        window.clearTimeout(deactivateTimeout);
+        deactivateTimeout = undefined;
+      }
+      updateState({ activeWindowId: windowId });
+    };
+
+    const onDeactivate = () => {
+      if (deactivateTimeout) {
+        window.clearTimeout(deactivateTimeout);
+      }
+
+      // Defer clearing so a newly focused window has a chance to publish its focus
+      // first, avoiding the blur event briefly overriding `activeWindowId`.
+      deactivateTimeout = window.setTimeout(() => {
+        deactivateTimeout = undefined;
+        if (activeWindowIdRef.current !== windowId) return;
+        updateState({ activeWindowId: undefined });
+      }, 0);
+    };
+
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('blur', onDeactivate);
+    if (typeof document !== 'undefined' && document.hasFocus()) {
+      onFocus();
+    }
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onDeactivate);
+      if (deactivateTimeout) {
+        window.clearTimeout(deactivateTimeout);
+      }
+    };
+  }, [updateState, windowContext.windowInfo?.id]);
 
   // Spawn a new window
   const spawnWindow = useCallback(async (type: WindowType, data?: unknown): Promise<number | null> => {
