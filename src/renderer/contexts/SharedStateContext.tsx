@@ -116,6 +116,8 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
         window.clearTimeout(deactivateTimeout);
       }
 
+      // Defer clearing so a newly focused window has a chance to publish its focus
+      // first, avoiding the blur event briefly overriding `activeWindowId`.
       deactivateTimeout = window.setTimeout(() => {
         deactivateTimeout = undefined;
         if (activeWindowIdRef.current !== windowId) return;
