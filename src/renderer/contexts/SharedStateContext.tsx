@@ -95,12 +95,20 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
       updateState({ activeWindowId: windowId });
     };
 
+    const onDeactivate = () => {
+      updateState({ activeWindowId: undefined });
+    };
+
     window.addEventListener('focus', onFocus);
+    window.addEventListener('blur', onDeactivate);
+    window.addEventListener('beforeunload', onDeactivate);
     if (typeof document !== 'undefined' && document.hasFocus()) {
       onFocus();
     }
     return () => {
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onDeactivate);
+      window.removeEventListener('beforeunload', onDeactivate);
     };
   }, [updateState, windowContext.windowInfo?.id]);
 
