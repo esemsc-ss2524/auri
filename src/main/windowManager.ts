@@ -168,6 +168,7 @@ export class WindowManager {
     };
 
     if (managed.window.webContents.isLoading()) {
+      if (managed.window.isDestroyed()) return;
       managed.window.webContents.once('did-finish-load', sendOverlayInit);
       return;
     }
