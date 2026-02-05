@@ -186,7 +186,8 @@ export function UIWindow() {
 
     const MAX_SEED_PROPS_CHARS = 800;
     const seedPropsRaw = JSON.stringify(seedAnalysis.props);
-    const seedPropsPreview = seedPropsRaw.length > MAX_SEED_PROPS_CHARS
+    const seedPreviewTruncated = seedPropsRaw.length > MAX_SEED_PROPS_CHARS;
+    const seedPropsPreview = seedPreviewTruncated
       ? `${seedPropsRaw.slice(0, MAX_SEED_PROPS_CHARS)}…`
       : seedPropsRaw;
 
@@ -228,6 +229,9 @@ export function UIWindow() {
           component: seedAnalysis.component,
           extractedData: compactedProps,
           extractedDataPreview: seedPropsPreview,
+          extractedDataPreviewTruncated: seedPreviewTruncated,
+          extractedDataNote:
+            'extractedData is a compact primitive-only summary; use extractedDataPreview for raw JSON (possibly truncated).',
           message: seedAnalysis.message,
         }),
       }),
