@@ -202,7 +202,11 @@ export const dynamicFormSchema = z.object({
 export const dataTableSchema = z.object({
   title: z.string().optional(),
   columns: z.array(z.string()),
-  rows: z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))),
+  rows: z.array(
+    z.object({
+      values: z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])),
+    }),
+  ),
 });
 
 export const timelineSchema = z.object({

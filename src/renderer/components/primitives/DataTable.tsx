@@ -7,7 +7,9 @@ import { runAuriActionFallback } from '../domain/auriActionFallback';
 export interface DataTableProps {
   title?: string;
   columns: string[];
-  rows: Array<Record<string, string | number | boolean | null>>;
+  rows: Array<{
+    values: Array<string | number | boolean | null>;
+  }>;
   onAction?: (actionId: string, payload?: unknown) => void;
 }
 
@@ -47,11 +49,14 @@ export function DataTable({
   ];
 
   const copyPayload = useMemo(() => {
-    const cols = columns.length > 0 ? columns : Object.keys(rows[0] || {});
+    const cols =
+      columns.length > 0
+        ? columns
+        : (rows[0]?.values || []).map((_, idx) => `Column ${idx + 1}`);
     const lines: string[] = [];
     lines.push(cols.map(csvEscape).join(','));
     for (const row of rows.slice(0, 200)) {
-      lines.push(cols.map((col) => csvEscape(row[col])).join(','));
+      lines.push(cols.map((_, colIdx) => csvEscape(row.values[colIdx])).join(','));
     }
     return { text: lines.join('\n') };
   }, [columns, rows]);
@@ -72,7 +77,10 @@ export function DataTable({
     onAction(actionId);
   };
 
-  const displayCols = columns.length > 0 ? columns : Object.keys(rows[0] || {});
+  const displayCols =
+    columns.length > 0
+      ? columns
+      : (rows[0]?.values || []).map((_, idx) => `Column ${idx + 1}`);
 
   return (
     <div className="domain-component data-table">
@@ -97,8 +105,8 @@ export function DataTable({
             <tbody>
               {rows.slice(0, 50).map((row, idx) => (
                 <tr key={idx}>
-                  {displayCols.map((col) => (
-                    <td key={col}>{String(row[col] ?? '')}</td>
+                  {displayCols.map((col, colIdx) => (
+                    <td key={col}>{String(row.values[colIdx] ?? '')}</td>
                   ))}
                 </tr>
               ))}
