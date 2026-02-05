@@ -19,12 +19,6 @@ function getDisplayColumns(columns: string[], rows: DataTableProps['rows']): str
   return (rows[0]?.values || []).map((_, idx) => `Column ${idx + 1}`);
 }
 
-function getRowValues(row: unknown): DataTableCell[] {
-  if (!row || typeof row !== 'object') return [];
-  const values = (row as any).values;
-  return Array.isArray(values) ? values : [];
-}
-
 function csvEscape(value: unknown): string {
   const text = value == null ? '' : String(value);
   if (/[",\n]/.test(text)) {
@@ -56,10 +50,6 @@ export function DataTable({
   );
 
   const displayCols = useMemo(() => getDisplayColumns(columns, rows), [columns, rows]);
-  const normalizedRows = useMemo(
-    () => rows.map((row) => getRowValues(row)),
-    [rows],
-  );
 
   const actions: Action[] = [
     { id: 'copy', label: 'Copy CSV', type: 'primary' },
@@ -70,18 +60,18 @@ export function DataTable({
     const cols = displayCols;
     const lines: string[] = [];
     lines.push(cols.map(csvEscape).join(','));
-    for (const rowValues of normalizedRows.slice(0, 200)) {
+    for (const row of rows.slice(0, 200)) {
       lines.push(
         cols
           .map((_, colIdx) => {
-            const value = rowValues[colIdx] ?? '';
+            const value = row.values[colIdx] ?? '';
             return csvEscape(value);
           })
           .join(','),
       );
     }
     return { text: lines.join('\n') };
-  }, [displayCols, normalizedRows]);
+  }, [displayCols, rows]);
 
   const handleAction = (actionId: string) => {
     const payload = actionId === 'copy' ? copyPayload : undefined;
@@ -119,16 +109,16 @@ export function DataTable({
               </tr>
             </thead>
             <tbody>
-              {normalizedRows.slice(0, 50).map((rowValues, idx) => (
+              {rows.slice(0, 50).map((row, idx) => (
                 <tr key={idx}>
                   {displayCols.map((col, colIdx) => (
-                    <td key={`${idx}-${colIdx}`}>{String(rowValues[colIdx] ?? '')}</td>
+                    <td key={`${idx}-${colIdx}`}>{String(row.values[colIdx] ?? '')}</td>
                   ))}
                 </tr>
               ))}
             </tbody>
           </table>
-          {normalizedRows.length > 50 && (
+          {rows.length > 50 && (
             <div className="more-items">Showing first 50 rows</div>
           )}
         </div>
