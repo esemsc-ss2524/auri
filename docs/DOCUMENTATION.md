@@ -34,12 +34,12 @@ Auri is a Linux desktop assistant that transforms screenshots into intelligent, 
 
 ### Key Features
 
-- **🎯 Context-Aware**: Understands the *type* of content (event, receipt, checklist, etc.)
-- **🎨 Generative UI**: Dynamically creates appropriate interfaces using Tambo
-- **⚡ Zero-Friction**: Works automatically - no manual file selection
-- **🔌 Action-Oriented**: Direct integrations (calendar, tasks, maps, etc.)
-- **💬 Conversational**: Chat with the AI to refine extracted data
-- **🔒 Private**: All processing happens locally (except LLM API calls)
+- **Context-Aware**: Understands the *type* of content (event, receipt, checklist, etc.)
+- **Generative UI**: Dynamically creates appropriate interfaces using Tambo
+- **Zero-Friction**: Works automatically - no manual file selection
+- **Action-Oriented**: Direct integrations (calendar, tasks, maps, etc.)
+- **Conversational**: Chat with the AI to refine extracted data
+- **Private**: All processing happens locally (except LLM API calls)
 
 ### Supported Use Cases
 

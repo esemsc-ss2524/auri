@@ -17,44 +17,44 @@
 
 ---
 
-## ✨ What is Auri?
+## What is Auri?
 
 Auri is a generative desktop assistant that **automatically processes screenshots** as you take them. Instead of manually extracting information, Auri:
 
-1. 🔍 **Detects** screenshots instantly using file system monitoring
-2. 🧠 **Analyzes** content using AI vision (Gemini 2.0 Flash)
-3. 🎨 **Generates** custom interactive UIs based on what it sees
-4. ⚡ **Enables** one-click actions (add to calendar, create tasks, log expenses, etc.)
+1. **Detects** screenshots instantly using file system monitoring
+2. **Analyzes** content using AI vision (Gemini 2.0 Flash)
+3. **Generates** custom interactive UIs based on what it sees
+4. **Enables** one-click actions (add to calendar, create tasks, log expenses, etc.)
 
 **No manual file selection. No copying and pasting. Just screenshot and act.**
 
 ---
 
-## 🎯 Current Features
+## Current Features
 
 ### Supported Screenshot Types
 
 | Type | What Auri Extracts | Available Actions |
 |------|-------------------|-------------------|
-| 🎫 **Event Flyers** | Title, date, time, location, organizer | Add to calendar, plan journey |
-| ✅ **Checklists** | List items, priorities, due dates | Create tasks, mark complete |
-| 🧾 **Receipts** | Merchant, total, items, category | Log expense, track spending |
-| 📚 **Study Notes** | Topics, concepts, Q&A pairs | Generate flashcards, export |
-| 🗺️ **Destinations** | Address, coordinates | Plan journey, open maps, add travel time |
-| 📄 **Generic** | Text content, summary | Copy text, search web |
+| **Event Flyers** | Title, date, time, location, organizer | Add to calendar, plan journey |
+| **Checklists** | List items, priorities, due dates | Create tasks, mark complete |
+| **Receipts** | Merchant, total, items, category | Log expense, track spending |
+| **Study Notes** | Topics, concepts, Q&A pairs | Generate flashcards, export |
+| **Destinations** | Address, coordinates | Plan journey, open maps, add travel time |
+| **Generic** | Text content, summary | Copy text, search web |
 
 ### Key Capabilities
 
-- **🎨 Generative UI**: Dynamic components rendered based on content type (powered by [Tambo](https://tambo.ai/))
-- **💬 Conversational Editing**: Chat with AI to refine extracted data in real-time
-- **🗺️ Journey Planning**: Integrated maps with route calculation and travel time estimates
-- **✏️ Inline Editing**: All extracted fields are editable with click-to-edit interface
-- **📱 Overlay Windows**: Floating, frameless windows that appear near your cursor
-- **🔒 Privacy-Focused**: Local processing, no persistent storage of screenshots
+- **Generative UI**: Dynamic components rendered based on content type (powered by [Tambo](https://tambo.ai/))
+- **Conversational Editing**: Chat with AI to refine extracted data in real-time
+- **Journey Planning**: Integrated maps with route calculation and travel time estimates
+- **Inline Editing**: All extracted fields are editable with click-to-edit interface
+- **Overlay Windows**: Floating, frameless windows that appear near your cursor
+- **Privacy-Focused**: Local processing, no persistent storage of screenshots
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
@@ -120,7 +120,7 @@ npm run package
 
 ---
 
-## 📖 How It Works
+## How It Works
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -162,7 +162,7 @@ npm run package
 
 ---
 
-## 🎨 Architecture
+## Architecture
 
 ### Tech Stack
 
@@ -226,68 +226,68 @@ auri/
 
 ---
 
-## 🎯 Example Use Cases
+## Example Use Cases
 
 ### 1. Event Planning Made Easy
 
 ```
-📸 Screenshot a concert flyer
+Screenshot a concert flyer
   ↓
-🎨 Auri shows: EventToCalendar component
+Auri shows: EventToCalendar component
   ├─ Title: "Kendrick Lamar Concert"
   ├─ Date: March 15, 2025
   ├─ Time: 8:00 PM
   └─ Location: Madison Square Garden, NYC
   ↓
-💬 You: "Plan my journey there"
+You: "Plan my journey there"
   ↓
-🗺️ Auri opens: JourneyPlanner component
+Auri opens: JourneyPlanner component
   ├─ Shows map with route
   ├─ Calculates travel time (45 min)
   └─ Offers to add travel time to calendar
   ↓
-✅ Click "Add to Calendar"
+Click "Add to Calendar"
   └─ Event + travel time added!
 ```
 
 ### 2. Expense Tracking Simplified
 
 ```
-📸 Screenshot restaurant receipt
+Screenshot restaurant receipt
   ↓
-🎨 Auri shows: ReceiptToExpense component
+Auri shows: ReceiptToExpense component
   ├─ Merchant: "Joe's Pizza"
   ├─ Total: $34.50
   ├─ Date: Feb 5, 2025
   ├─ Items: [Pizza x2, Salad, Drink]
   └─ Category: "Food & Dining"
   ↓
-✅ Click "Log Expense"
+Click "Log Expense"
   └─ Expense tracked!
 ```
 
 ### 3. Study Smarter with Flashcards
 
 ```
-📸 Screenshot textbook page with definitions
+Screenshot textbook page with definitions
   ↓
-🎨 Auri shows: NoteToFlashcards component
+Auri shows: NoteToFlashcards component
   ├─ Topic: "Cell Biology"
   ├─ Card 1: Mitochondria → Powerhouse of cell
   ├─ Card 2: Ribosomes → Protein synthesis
   └─ Card 3: DNA → Genetic material
   ↓
-💬 You: "Add a card for chloroplasts"
+You: "Add a card for chloroplasts"
   ↓
-🤖 Tambo adds: Card 4: Chloroplasts → Photosynthesis
+Tambo adds: Card 4: Chloroplasts → Photosynthesis
   ↓
-✅ Click "Export Flashcards"
+Click "Export Flashcards"
   └─ Flashcards saved as JSON!
 ```
 
 ---
 
-## 🛠️ Extending Auri
+## Extending Auri
 
 Auri is built to be extensible. Adding a new domain action takes just 5 steps:
 
@@ -346,9 +346,9 @@ Add action handlers in `src/main/services/actions.ts`
 
 ---
 
-## 🗺️ Roadmap
+## Roadmap
 
-### ✅ Completed (v0.1)
+### Completed (v0.1)
 - [x] Screenshot detection and overlay system
 - [x] AI vision classification (Gemini)
 - [x] Tambo generative UI integration
@@ -358,14 +358,14 @@ Add action handlers in `src/main/services/actions.ts`
 - [x] Study notes to flashcards
 - [x] Journey planning with maps
 
-### 🚧 In Progress (v0.2)
+### In Progress (v0.2)
 - [ ] Local Tambo deployment (eliminate network latency)
 - [ ] Multi-window architecture (dockable panels)
 - [ ] Expanded domain types (see NEW_FEATURES_ROADMAP.md)
 - [ ] Real integrations (Google Calendar, Todoist, etc.)
 - [ ] Settings UI and customization
 
-### 🔮 Future (v1.0+)
+### Future (v1.0+)
 - [ ] Screenshot search ("Show me all recipes I've saved")
 - [ ] Smart collections (auto-organize by type/tags)
 - [ ] Cross-platform support (macOS, Windows)
@@ -378,14 +378,14 @@ Add action handlers in `src/main/services/actions.ts`
 
 ---
 
-## 📚 Documentation
+## Documentation
 
 - **[Complete Documentation](docs/DOCUMENTATION.md)** - Architecture, API reference, troubleshooting
 - **[New Features Roadmap](docs/NEW_FEATURES_ROADMAP.md)** - Upcoming features and creative ideas
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! Here's how you can help:
 
@@ -399,7 +399,7 @@ Contributions are welcome! Here's how you can help:
 
 ---
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 ### Overlay doesn't appear
 - Verify screenshot directory: `ls ~/Pictures/Screenshots/`
@@ -420,13 +420,13 @@ Contributions are welcome! Here's how you can help:
 
 ---
 
-## 📄 License
+## License
 
 MIT License - see [LICENSE](LICENSE) file for details.
 
 ---
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 Built with amazing open-source tools:
 
@@ -441,7 +441,7 @@ Built with amazing open-source tools:
 
 ---
 
-## ⭐ Star History
+## Star History
 
 If you find Auri useful, consider giving it a star! It helps others discover the project.
 
@@ -449,7 +449,7 @@ If you find Auri useful, consider giving it a star! It helps others discover the
 
 <div align="center">
 
-**Made with ❤️ for productivity enthusiasts**
+**Made with for productivity enthusiasts**
 
 [Report Bug](https://github.com/your-org/auri/issues) · [Request Feature](https://github.com/your-org/auri/issues) · [Discussions](https://github.com/your-org/auri/discussions)
 

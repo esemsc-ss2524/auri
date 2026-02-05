@@ -8,7 +8,7 @@ The focus is on **context-aware screenshot processing** - detecting not just wha
 
 ---
 
-## 🎯 Core Philosophy: Context-Aware Screenshot Processing
+## Core Philosophy: Context-Aware Screenshot Processing
 
 Instead of generic "extract text" or "copy to clipboard," Auri should understand the **intent** behind each screenshot type and offer contextually relevant actions.
 
@@ -21,7 +21,7 @@ Instead of generic "extract text" or "copy to clipboard," Auri should understand
 
 ---
 
-## 📸 New Domain Actions by Screenshot Type
+## New Domain Actions by Screenshot Type
 
 ### 1. **Meme & Funny Content**
 
@@ -150,7 +150,7 @@ interface MathData {
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│  🧮 Math Equation                      [Code | Render]  │
+│  Math Equation                      [Code | Render]  │
 ├─────────────────────────────────────────────────────────┤
 │                                                          │
 │  LaTeX Code:                    │   Rendered:           │
@@ -642,7 +642,7 @@ interface QuoteData {
 
 ---
 
-## 🎨 Expanded UI Component Palette
+## Expanded UI Component Palette
 
 ### New Primitive Components
 
@@ -872,7 +872,7 @@ interface FormField {
 
 ---
 
-## 🤖 Enhanced Tambo "Next Steps" - Creative & Contextual
+## Enhanced Tambo "Next Steps" - Creative & Contextual
 
 The current "next steps" should be more **creative, contextual, and proactive**:
 
@@ -930,7 +930,7 @@ The current "next steps" should be more **creative, contextual, and proactive**:
 
 ---
 
-## 💡 Advanced Features: Multi-Modal Workflows
+## Advanced Features: Multi-Modal Workflows
 
 ### 1. **Screenshot Sequences**
 
@@ -978,7 +978,7 @@ User: *Screenshots apartment listing*
 
 ---
 
-## 📋 Implementation Checklist
+## Implementation Checklist
 
 ### Phase 1: Context-Aware Classifications (New Domains)
 - [ ] Meme detection and creative actions
@@ -1019,7 +1019,7 @@ User: *Screenshots apartment listing*
 
 ---
 
-## 🎯 Success Metrics
+## Success Metrics
 
 How to measure if these features are working:
 
@@ -1031,7 +1031,7 @@ How to measure if these features are working:
 
 ---
 
-## 🚀 Future Possibilities
+## Future Possibilities
 
 - **Screenshot search**: "Show me all the recipes I've saved"
 - **Smart collections**: Auto-organize screenshots into folders
