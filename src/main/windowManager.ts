@@ -53,6 +53,7 @@ export class WindowManager {
   private options: Required<WindowManagerOptions>;
   private preloadPath: string;
   private sharedState: SharedState = {};
+  private overlayInitPending: Set<number> = new Set();
 
   constructor(preloadPath: string, options: WindowManagerOptions = {}) {
     this.preloadPath = preloadPath;
@@ -169,7 +170,13 @@ export class WindowManager {
 
     if (managed.window.webContents.isLoading()) {
       if (managed.window.isDestroyed()) return;
-      managed.window.webContents.once('did-finish-load', sendOverlayInit);
+      if (this.overlayInitPending.has(windowId)) return;
+      this.overlayInitPending.add(windowId);
+
+      managed.window.webContents.once('did-finish-load', () => {
+        this.overlayInitPending.delete(windowId);
+        sendOverlayInit();
+      });
       return;
     }
 
@@ -240,11 +247,17 @@ export class WindowManager {
     this.windows.set(window.id, managed);
 
     // Load the renderer
-    if (isDev) {
-      window.loadURL('http://localhost:5173');
-    } else {
-      window.loadFile(path.join(__dirname, '../../renderer/index.html'));
-    }
+    const loadPromise = isDev
+      ? window.loadURL('http://localhost:5173')
+      : window.loadFile(path.join(__dirname, '../../renderer/index.html'));
+    void loadPromise.catch((error) => {
+      console.error('Failed to load overlay renderer:', error);
+      this.windows.delete(window.id);
+      this.overlayInitPending.delete(window.id);
+      if (!window.isDestroyed()) {
+        window.close();
+      }
+    });
 
     // Keyboard shortcuts
     window.webContents.on('before-input-event', (_event, input) => {
@@ -259,6 +272,7 @@ export class WindowManager {
     // Clean up when window is closed
     window.on('closed', () => {
       this.windows.delete(window.id);
+      this.overlayInitPending.delete(window.id);
       // Also close any child windows
       this.closeChildWindows(window.id);
       console.log(`Window ${window.id} closed, ${this.windows.size} remaining`);
