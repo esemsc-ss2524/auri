@@ -851,6 +851,10 @@ Output format:
         })
         .filter((action): action is SuggestedAction => action !== null);
 
+      if (normalized.length === 0) {
+        return this.normalizeActions(undefined, type);
+      }
+
       const hasDismiss = normalized.some((action) => action.id === 'dismiss');
       return hasDismiss ? normalized : [...normalized, { id: 'dismiss', label: 'Dismiss', type: 'secondary' }];
     }

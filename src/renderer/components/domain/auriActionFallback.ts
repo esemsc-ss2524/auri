@@ -2,7 +2,10 @@ import type { IPCResponse } from '../../../shared/types';
 
 export function runAuriActionFallback(actionId: string, payload?: unknown): void {
   const api = window.auriAPI;
-  if (!api) return;
+  if (!api) {
+    console.warn('Auri API is unavailable; cannot execute action', { actionId });
+    return;
+  }
 
   if (actionId === 'dismiss') {
     api.window?.close();

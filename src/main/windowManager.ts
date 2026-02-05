@@ -80,7 +80,7 @@ export class WindowManager {
 
       try {
         const child = this.spawnChildWindow(parentWindow.id, type, data);
-        return { success: true, data: { windowId: child.id } };
+        return { success: true, windowId: child.id, data: { windowId: child.id } };
       } catch (error) {
         return { success: false, error: error instanceof Error ? error.message : 'Failed to spawn window' };
       }
