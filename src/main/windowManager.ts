@@ -219,7 +219,6 @@ export class WindowManager {
       const senderWindow = BrowserWindow.fromWebContents(event.sender);
       if (!senderWindow || senderWindow.id !== window.id) return;
 
-      ipcMain.removeListener('window:rendererReady', onRendererReady);
       if (window.isDestroyed()) return;
 
       if (window.webContents.isLoading()) {
