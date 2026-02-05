@@ -552,7 +552,9 @@ Output format:
       }
     }
 
-    console.warn('Failed to recover next steps JSON; falling back');
+    console.warn('Failed to recover next steps JSON; falling back', {
+      raw: jsonStr.replace(/\s+/g, ' ').slice(0, 2000),
+    });
     return this.getFallbackNextSteps(analysis);
   }
 
@@ -714,7 +716,10 @@ Output format:
       return typeof value === 'string' && value.trim() ? value.trim() : undefined;
     };
 
-    const location = getStringProp('location');
+    const rawLocation = getStringProp('location');
+    const location = rawLocation
+      ? rawLocation.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').slice(0, 300).trim()
+      : undefined;
     if (
       analysis.classification.type === 'event' &&
       location &&

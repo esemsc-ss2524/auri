@@ -34,7 +34,11 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
  */
 function formatCurrency(amount: number, currency: string = 'USD'): string {
   const symbol = CURRENCY_SYMBOLS[currency] || currency + ' ';
-  const safeAmount = Number.isFinite(amount) ? amount : 0;
+  let safeAmount = amount;
+  if (!Number.isFinite(safeAmount)) {
+    console.warn('formatCurrency received non-finite amount; defaulting to 0', { amount, currency });
+    safeAmount = 0;
+  }
   return `${symbol}${safeAmount.toFixed(2)}`;
 }
 
@@ -52,6 +56,7 @@ function coerceNumber(value: unknown): number | null {
 function normalizeExpensePayload(payload: ExpensePayload): ExpensePayload {
   const merchant = typeof payload.merchant === 'string' ? payload.merchant.trim() : '';
   if (!merchant) {
+    console.warn('normalizeExpensePayload: missing merchant', { merchant: payload.merchant });
     throw new Error('Missing merchant');
   }
 
@@ -89,6 +94,11 @@ function normalizeExpensePayload(payload: ExpensePayload): ExpensePayload {
   const total = totalRaw ?? derivedTotal;
 
   if (total == null || !Number.isFinite(total) || total < 0) {
+    console.warn('normalizeExpensePayload: missing total amount', {
+      total: payload.total,
+      derivedTotal,
+      itemCount: items?.length ?? 0,
+    });
     throw new Error('Missing total amount');
   }
 
