@@ -4,18 +4,36 @@ import { ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from '../domain/auriActionFallback';
 
+export type DataTableCell = string | number | boolean | null;
+export type DataTableRow = { values: DataTableCell[] } | Record<string, DataTableCell>;
+
 export interface DataTableProps {
   title?: string;
   columns: string[];
-  rows: Array<{
-    values: Array<string | number | boolean | null>;
-  }>;
+  rows: DataTableRow[];
   onAction?: (actionId: string, payload?: unknown) => void;
+}
+
+function isValuesRow(row: DataTableRow): row is { values: DataTableCell[] } {
+  if (!row || typeof row !== 'object') return false;
+  return 'values' in row && Array.isArray((row as any).values);
 }
 
 function getDisplayColumns(columns: string[], rows: DataTableProps['rows']): string[] {
   if (columns.length > 0) return columns;
-  return (rows[0]?.values || []).map((_, idx) => `Column ${idx + 1}`);
+  const first = rows[0];
+  if (!first) return [];
+
+  if (isValuesRow(first)) {
+    return first.values.map((_, idx) => `Column ${idx + 1}`);
+  }
+
+  return Object.keys(first);
+}
+
+function normalizeRowValues(row: DataTableRow, columns: string[]): DataTableCell[] {
+  if (isValuesRow(row)) return row.values;
+  return columns.map((col) => row[col] ?? null);
 }
 
 function csvEscape(value: unknown): string {
@@ -49,6 +67,10 @@ export function DataTable({
   );
 
   const displayCols = useMemo(() => getDisplayColumns(columns, rows), [columns, rows]);
+  const normalizedRows = useMemo(
+    () => rows.map((row) => normalizeRowValues(row, displayCols)),
+    [displayCols, rows],
+  );
 
   const actions: Action[] = [
     { id: 'copy', label: 'Copy CSV', type: 'primary' },
@@ -59,18 +81,18 @@ export function DataTable({
     const cols = displayCols;
     const lines: string[] = [];
     lines.push(cols.map(csvEscape).join(','));
-    for (const row of rows.slice(0, 200)) {
+    for (const rowValues of normalizedRows.slice(0, 200)) {
       lines.push(
         cols
           .map((_, colIdx) => {
-            const value = row.values[colIdx] ?? '';
+            const value = rowValues[colIdx] ?? '';
             return csvEscape(value);
           })
           .join(','),
       );
     }
     return { text: lines.join('\n') };
-  }, [displayCols, rows]);
+  }, [displayCols, normalizedRows]);
 
   const handleAction = (actionId: string) => {
     const payload = actionId === 'copy' ? copyPayload : undefined;
@@ -108,16 +130,16 @@ export function DataTable({
               </tr>
             </thead>
             <tbody>
-              {rows.slice(0, 50).map((row, idx) => (
+              {normalizedRows.slice(0, 50).map((rowValues, idx) => (
                 <tr key={idx}>
                   {displayCols.map((col, colIdx) => (
-                    <td key={`${idx}-${colIdx}`}>{String(row.values[colIdx] ?? '')}</td>
+                    <td key={`${idx}-${colIdx}`}>{String(rowValues[colIdx] ?? '')}</td>
                   ))}
                 </tr>
               ))}
             </tbody>
           </table>
-          {rows.length > 50 && (
+          {normalizedRows.length > 50 && (
             <div className="more-items">Showing first 50 rows</div>
           )}
         </div>
