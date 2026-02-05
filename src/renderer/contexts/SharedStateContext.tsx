@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useRef, type ReactNode } from 'react';
 import type { WindowInfo, WindowType } from '../../shared/types';
 
 /**
@@ -38,10 +38,15 @@ const SharedStateContext = createContext<SharedStateContextValue | null>(null);
 
 export function SharedStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SharedState>({});
+  const activeWindowIdRef = useRef<number | undefined>(undefined);
   const [windowContext, setWindowContext] = useState<WindowContext>({
     windowInfo: null,
     isReady: false,
   });
+
+  useEffect(() => {
+    activeWindowIdRef.current = state.activeWindowId;
+  }, [state.activeWindowId]);
 
   // Initialize window context and load initial state
   useEffect(() => {
@@ -92,10 +97,12 @@ export function SharedStateProvider({ children }: { children: ReactNode }) {
     if (!windowId) return;
 
     const onFocus = () => {
+      activeWindowIdRef.current = windowId;
       updateState({ activeWindowId: windowId });
     };
 
     const onDeactivate = () => {
+      if (activeWindowIdRef.current !== windowId) return;
       updateState({ activeWindowId: undefined });
     };
 
