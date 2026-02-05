@@ -60,6 +60,11 @@ const auriAPI: AuriAPI = {
       return ipcRenderer.invoke('window:getInfo');
     },
 
+    // Signal that the renderer has mounted and registered IPC handlers
+    rendererReady: () => {
+      ipcRenderer.send('window:rendererReady');
+    },
+
     // Send message to a specific window
     sendTo: (targetId: number, channel: string, data: unknown) => {
       ipcRenderer.send('window:sendTo', { targetId, channel, data });

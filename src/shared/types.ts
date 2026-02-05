@@ -109,6 +109,8 @@ export interface WindowAPI {
   close: (windowId?: number) => void;
   resize: (width: number, height: number) => void;
   getInfo: () => Promise<WindowInfo | null>;
+  /** Signal to the main process that this window has mounted and is ready to receive IPC. */
+  rendererReady: () => void;
   sendTo: (targetId: number, channel: string, data: unknown) => void;
   broadcast: (channel: string, data: unknown) => void;
   onMessage: (channel: string, callback: (data: unknown) => void) => () => void;

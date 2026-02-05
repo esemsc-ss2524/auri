@@ -199,23 +199,38 @@ export class WindowManager {
       window.loadFile(path.join(__dirname, '../../renderer/index.html'));
     }
 
-    // Send screenshot data after the window loads
-    // Use a small delay to ensure React has finished mounting and registering event handlers
-    window.webContents.on('did-finish-load', () => {
-      setTimeout(() => {
-        window.webContents.send('screenshot:new', {
-          path: screenshotPath,
-          timestamp: Date.now(),
-        });
+    const sendOverlayInit = () => {
+      if (window.isDestroyed()) return;
 
-        // Also send window init info
-        window.webContents.send('window:init', {
-          type: 'overlay',
-          id: window.id,
-          data: { screenshotPath },
-        });
-      }, 100); // Small delay to ensure React is ready
-    });
+      window.webContents.send('screenshot:new', {
+        path: screenshotPath,
+        timestamp: Date.now(),
+      });
+
+      window.webContents.send('window:init', {
+        type: 'overlay',
+        id: window.id,
+        data: { screenshotPath },
+      });
+    };
+
+    // Avoid fixed delays by waiting until the renderer has mounted and registered IPC handlers.
+    const onRendererReady = (event: Electron.IpcMainEvent) => {
+      const senderWindow = BrowserWindow.fromWebContents(event.sender);
+      if (!senderWindow || senderWindow.id !== window.id) return;
+
+      ipcMain.removeListener('window:rendererReady', onRendererReady);
+      if (window.isDestroyed()) return;
+
+      if (window.webContents.isLoading()) {
+        window.webContents.once('did-finish-load', sendOverlayInit);
+        return;
+      }
+
+      sendOverlayInit();
+    };
+
+    ipcMain.on('window:rendererReady', onRendererReady);
 
     // Keyboard shortcuts
     window.webContents.on('before-input-event', (_event, input) => {
@@ -239,6 +254,7 @@ export class WindowManager {
 
     // Clean up when window is closed
     window.on('closed', () => {
+      ipcMain.removeListener('window:rendererReady', onRendererReady);
       this.windows.delete(window.id);
       // Also close any child windows
       this.closeChildWindows(window.id);

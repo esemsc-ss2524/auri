@@ -239,7 +239,12 @@ function OverlayApp() {
         }
       });
 
+      const readyTimeoutId = window.setTimeout(() => {
+        window.auriAPI?.window?.rendererReady();
+      }, 0);
+
       return () => {
+        window.clearTimeout(readyTimeoutId);
         unsubscribe();
       };
     } else {
