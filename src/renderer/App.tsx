@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { TamboProvider, useTamboThreadInput, useTamboThread } from '@tambo-ai/react';
 import type { ContextHelpers } from '@tambo-ai/react';
-import type { ScreenshotData, OverlayStatus, AnalysisResult } from '../shared/types';
+import type { ScreenshotData, OverlayStatus, AnalysisResult, NextStep, UINextStep, ActionNextStep } from '../shared/types';
 import {
   tamboComponents,
   InteractableEvent,
@@ -12,6 +12,7 @@ import {
 } from './tambo/registry';
 import { TamboRenderer } from './components/TamboRenderer';
 import { MapWindow } from './windows/MapWindow';
+import { GenerativeWindow } from './windows/GenerativeWindow';
 
 // Tambo API key from environment (injected via preload or vite env)
 const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_TAMBO_API_KEY || '';
@@ -93,6 +94,41 @@ function RefinementChat() {
           {isPending ? '...' : '→'}
         </button>
       </form>
+    </div>
+  );
+}
+
+/**
+ * Render NextSteps as action buttons
+ */
+function NextStepsBar({
+  nextSteps,
+  onNextStep,
+}: {
+  nextSteps?: NextStep[];
+  onNextStep: (step: NextStep) => void;
+}) {
+  if (!nextSteps || nextSteps.length === 0) return null;
+
+  return (
+    <div className="next-steps-bar">
+      {nextSteps.map((step, index) => {
+        const isPrimary = step.primary;
+        const label = step.label;
+        const icon = step.kind === 'ui' ? '🪟' : '▶';
+
+        return (
+          <button
+            key={index}
+            className={`next-step-btn ${isPrimary ? 'primary' : 'secondary'}`}
+            onClick={() => onNextStep(step)}
+            title={step.kind === 'ui' ? 'Opens a new window' : 'Runs an action'}
+          >
+            <span className="next-step-icon">{icon}</span>
+            <span className="next-step-label">{label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -227,9 +263,30 @@ function OverlayApp() {
     }
   };
 
+  /**
+   * Handle a NextStep - either execute an action or spawn a UI window
+   */
+  const handleNextStep = async (step: NextStep) => {
+    if (!window.auriAPI) return;
+
+    if (step.kind === 'ui') {
+      const uiStep = step as UINextStep;
+      // Spawn the appropriate window type
+      const windowType = uiStep.uiType === 'generative' ? 'generative' : uiStep.uiType;
+      await window.auriAPI.window.spawn(windowType, uiStep.data);
+      return;
+    }
+
+    if (step.kind === 'action') {
+      const actionStep = step as ActionNextStep;
+      await handleAction(actionStep.actionType, actionStep.payload);
+    }
+  };
+
   const handleAction = async (actionId: string, payload?: unknown) => {
     if (!window.auriAPI) return;
 
+    // Legacy journey:plan support - now handled via NextSteps but keep for backward compat
     if (actionId === 'journey:plan') {
       const data = payload as { destination?: string; eventTitle?: string; eventDate?: string; eventTime?: string } | undefined;
       let destination = data?.destination;
@@ -245,7 +302,7 @@ function OverlayApp() {
         return;
       }
 
-      await window.auriAPI.window.spawn('map', {
+      await window.auriAPI.window.spawn('journey-planner', {
         destination,
         eventTitle: data?.eventTitle,
         eventDate: data?.eventDate,
@@ -408,6 +465,12 @@ function OverlayApp() {
             {/* Left side - the interactable component */}
             <main className="component-panel">
               <InteractableContent analysis={analysis} onAction={handleAction} />
+
+              {/* Next steps suggested by the LLM */}
+              <NextStepsBar
+                nextSteps={analysis.nextSteps}
+                onNextStep={handleNextStep}
+              />
             </main>
 
             {/* Right side - chat panel */}
@@ -434,6 +497,12 @@ function OverlayApp() {
           analysis={analysis}
           onAction={handleAction}
         />
+
+        {/* Next steps suggested by the LLM */}
+        <NextStepsBar
+          nextSteps={analysis.nextSteps}
+          onNextStep={handleNextStep}
+        />
       </main>
       <footer className="overlay-footer">
         <span className="hint">Press Esc to close</span>
@@ -459,8 +528,13 @@ function useHash() {
 export function App() {
   const hash = useHash();
 
-  if (hash.startsWith('#/map')) {
+  // Route to appropriate window based on hash
+  if (hash.startsWith('#/journey-planner') || hash.startsWith('#/map')) {
     return <MapWindow />;
+  }
+
+  if (hash.startsWith('#/generative')) {
+    return <GenerativeWindow />;
   }
 
   return <OverlayApp />;
