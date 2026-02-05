@@ -13,6 +13,11 @@ export interface DataTableProps {
   onAction?: (actionId: string, payload?: unknown) => void;
 }
 
+function getDisplayColumns(columns: string[], rows: DataTableProps['rows']): string[] {
+  if (columns.length > 0) return columns;
+  return (rows[0]?.values || []).map((_, idx) => `Column ${idx + 1}`);
+}
+
 function csvEscape(value: unknown): string {
   const text = value == null ? '' : String(value);
   if (/[",\n]/.test(text)) {
@@ -43,16 +48,15 @@ export function DataTable({
     initialRows,
   );
 
+  const displayCols = useMemo(() => getDisplayColumns(columns, rows), [columns, rows]);
+
   const actions: Action[] = [
     { id: 'copy', label: 'Copy CSV', type: 'primary' },
     { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
   ];
 
   const copyPayload = useMemo(() => {
-    const cols =
-      columns.length > 0
-        ? columns
-        : (rows[0]?.values || []).map((_, idx) => `Column ${idx + 1}`);
+    const cols = displayCols;
     const lines: string[] = [];
     lines.push(cols.map(csvEscape).join(','));
     for (const row of rows.slice(0, 200)) {
@@ -66,7 +70,7 @@ export function DataTable({
       );
     }
     return { text: lines.join('\n') };
-  }, [columns, rows]);
+  }, [displayCols, rows]);
 
   const handleAction = (actionId: string) => {
     const payload = actionId === 'copy' ? copyPayload : undefined;
@@ -83,12 +87,6 @@ export function DataTable({
 
     onAction(actionId);
   };
-
-  const displayCols =
-    columns.length > 0
-      ? columns
-      : (rows[0]?.values || []).map((_, idx) => `Column ${idx + 1}`);
-
   return (
     <div className="domain-component data-table">
       <header className="component-header">
@@ -104,8 +102,8 @@ export function DataTable({
           <table>
             <thead>
               <tr>
-                {displayCols.map((col) => (
-                  <th key={col}>{col}</th>
+                {displayCols.map((col, colIdx) => (
+                  <th key={colIdx}>{col}</th>
                 ))}
               </tr>
             </thead>
@@ -113,7 +111,7 @@ export function DataTable({
               {rows.slice(0, 50).map((row, idx) => (
                 <tr key={idx}>
                   {displayCols.map((col, colIdx) => (
-                    <td key={col}>{String(row.values[colIdx] ?? '')}</td>
+                    <td key={`${idx}-${colIdx}`}>{String(row.values[colIdx] ?? '')}</td>
                   ))}
                 </tr>
               ))}
