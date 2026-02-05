@@ -20,13 +20,21 @@ function safeJsonStringify(value: unknown): string {
   }
 }
 
+function safeCollectionFileName(fileName: string): string {
+  const base = path.basename(fileName);
+  const sanitized = base.replace(/[^a-zA-Z0-9_.-]/g, '');
+  const normalized = sanitized || 'collection.jsonl';
+  return normalized.endsWith('.jsonl') ? normalized : `${normalized}.jsonl`;
+}
+
 export async function appendToJsonlCollection(
   fileName: string,
   entry: Record<string, unknown>,
 ): Promise<string> {
   const dir = await ensureAuriDataDir();
+  const safeName = safeCollectionFileName(fileName);
   const DEFAULT_MAX_BYTES = 10 * 1024 * 1024; // 10MB
-  const basePath = path.join(dir, fileName);
+  const basePath = path.join(dir, safeName);
   let filePath = basePath;
 
   try {

@@ -120,7 +120,7 @@ export async function executeAction(type: string, payload: unknown): Promise<Act
           return { success: false, error: 'URL must start with http:// or https://' };
         }
 
-        const expand = async (source: string): Promise<string> => {
+        const expandWithFetch = async (source: string): Promise<string> => {
           const attempt = async (method: 'HEAD' | 'GET'): Promise<string> => {
             const controller = new AbortController();
             const id = setTimeout(() => controller.abort(), 5000);
@@ -143,7 +143,62 @@ export async function executeAction(type: string, payload: unknown): Promise<Act
           }
         };
 
-        const expanded = await expand(parsed.toString());
+        const expandWithNet = async (source: string): Promise<string> => {
+          const { net } = await import('electron');
+
+          let current = source;
+          for (let i = 0; i < 5; i += 1) {
+            const next = await new Promise<string | null>((resolve, reject) => {
+              const request = net.request({
+                method: 'HEAD',
+                url: current,
+              });
+
+              const id = setTimeout(() => {
+                request.abort();
+                reject(new Error('Request timeout'));
+              }, 5000);
+
+              request.on('response', (response) => {
+                clearTimeout(id);
+                const status = response.statusCode;
+                const locationHeader = response.headers.location;
+                const location = Array.isArray(locationHeader) ? locationHeader[0] : locationHeader;
+
+                response.on('data', () => {
+                  // Drain
+                });
+                response.on('end', () => {
+                  if (status >= 300 && status < 400 && typeof location === 'string' && location.trim()) {
+                    try {
+                      resolve(new URL(location, current).toString());
+                    } catch {
+                      resolve(null);
+                    }
+                    return;
+                  }
+                  resolve(null);
+                });
+              });
+              request.on('error', (err) => {
+                clearTimeout(id);
+                reject(err);
+              });
+              request.end();
+            });
+
+            if (!next || next === current) {
+              return current;
+            }
+            current = next;
+          }
+
+          return current;
+        };
+
+        const expanded = typeof globalThis.fetch === 'function'
+          ? await expandWithFetch(parsed.toString())
+          : await expandWithNet(parsed.toString());
         clipboard.writeText(expanded);
         return {
           success: true,
