@@ -441,24 +441,99 @@ Output format:
       return normalized.length > 0 ? normalized : this.getFallbackNextSteps(analysis);
     }
 
-    const start = jsonStr.indexOf('{');
-    const end = jsonStr.lastIndexOf('}');
-    if (start === -1 || end === -1 || end <= start) {
-      console.warn('No JSON object found in next steps response');
-      return this.getFallbackNextSteps(analysis);
+    const findMatchingBracket = (source: string, startIdx: number): number => {
+      const open = source[startIdx];
+      if (open !== '{' && open !== '[') return -1;
+      const close = open === '{' ? '}' : ']';
+
+      let depth = 0;
+      let inString = false;
+      let escaped = false;
+
+      for (let i = startIdx; i < source.length; i += 1) {
+        const ch = source[i];
+
+        if (inString) {
+          if (escaped) {
+            escaped = false;
+            continue;
+          }
+
+          if (ch === '\\') {
+            escaped = true;
+            continue;
+          }
+
+          if (ch === '"') {
+            inString = false;
+          }
+
+          continue;
+        }
+
+        if (ch === '"') {
+          inString = true;
+          continue;
+        }
+
+        if (ch === open) {
+          depth += 1;
+          continue;
+        }
+
+        if (ch === close) {
+          depth -= 1;
+          if (depth === 0) return i;
+        }
+      }
+
+      return -1;
+    };
+
+    const tryParseArray = (source: string): unknown[] | null => {
+      try {
+        const parsed = JSON.parse(source) as unknown;
+        return Array.isArray(parsed) ? parsed : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const keyIdx = (() => {
+      const quoted = jsonStr.search(/"nextSteps"\s*:/);
+      if (quoted !== -1) return quoted;
+      return jsonStr.search(/\bnextSteps\b\s*:/);
+    })();
+
+    if (keyIdx !== -1) {
+      const arrayStart = jsonStr.indexOf('[', keyIdx);
+      if (arrayStart !== -1) {
+        const arrayEnd = findMatchingBracket(jsonStr, arrayStart);
+        if (arrayEnd !== -1) {
+          const rawSteps = tryParseArray(jsonStr.slice(arrayStart, arrayEnd + 1));
+          if (rawSteps) {
+            const normalized = this.normalizeNextSteps(rawSteps, analysis);
+            if (normalized.length > 0) return normalized;
+          }
+        }
+      }
+
+      const objectStart = jsonStr.lastIndexOf('{', keyIdx);
+      if (objectStart !== -1) {
+        const objectEnd = findMatchingBracket(jsonStr, objectStart);
+        if (objectEnd !== -1) {
+          const parsed = tryParse(jsonStr.slice(objectStart, objectEnd + 1));
+          if (parsed) {
+            const rawSteps = Array.isArray(parsed.nextSteps) ? parsed.nextSteps : [];
+            const normalized = this.normalizeNextSteps(rawSteps, analysis);
+            if (normalized.length > 0) return normalized;
+          }
+        }
+      }
     }
 
-    const candidate = jsonStr.slice(start, end + 1);
-
-    const parsed = tryParse(candidate);
-    if (!parsed) {
-      console.warn('Failed to parse next steps JSON candidate:', candidate.slice(0, 500));
-      return this.getFallbackNextSteps(analysis);
-    }
-
-    const rawSteps = Array.isArray(parsed.nextSteps) ? parsed.nextSteps : [];
-    const normalized = this.normalizeNextSteps(rawSteps, analysis);
-    return normalized.length > 0 ? normalized : this.getFallbackNextSteps(analysis);
+    console.warn('Failed to recover next steps JSON; falling back');
+    return this.getFallbackNextSteps(analysis);
   }
 
   private sanitizeNextStepPayload(value: unknown, depth = 0): unknown {
