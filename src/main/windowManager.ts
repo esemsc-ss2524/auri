@@ -1,11 +1,9 @@
 import { BrowserWindow, screen, ipcMain } from 'electron';
 import path from 'path';
+import type { WindowType } from '../shared/types';
 
 // Determine if we're in development mode
 const isDev = process.env.NODE_ENV === 'development' || !require('electron').app.isPackaged;
-
-// Window types supported by Auri
-export type WindowType = 'overlay' | 'chat' | 'map' | 'debug';
 
 export interface ManagedWindow {
   id: number;
@@ -27,12 +25,15 @@ export interface WindowManagerOptions {
 }
 
 // Default sizes for different window types
-const WINDOW_DEFAULTS: Record<WindowType, { width: number; height: number }> = {
+const WINDOW_DEFAULTS: Partial<Record<WindowType, { width: number; height: number }>> = {
   overlay: { width: 720, height: 480 },
-  chat: { width: 320, height: 500 },
-  map: { width: 500, height: 400 },
+  'journey-planner': { width: 600, height: 500 },
+  generative: { width: 450, height: 550 },
   debug: { width: 400, height: 300 },
 };
+
+// Fallback defaults for any window type not in WINDOW_DEFAULTS
+const DEFAULT_WINDOW_SIZE = { width: 450, height: 450 };
 
 /**
  * Shared state that can be synced across windows
@@ -257,7 +258,7 @@ export class WindowManager {
       throw new Error('Parent window not found');
     }
 
-    const defaults = WINDOW_DEFAULTS[type];
+    const defaults = WINDOW_DEFAULTS[type] ?? DEFAULT_WINDOW_SIZE;
     const parentBounds = parent.window.getBounds();
 
     // Position child window next to parent
@@ -338,10 +339,10 @@ export class WindowManager {
    */
   private getRouteForType(type: WindowType): string {
     switch (type) {
-      case 'chat':
-        return '#/chat';
-      case 'map':
-        return '#/map';
+      case 'journey-planner':
+        return '#/journey-planner';
+      case 'generative':
+        return '#/generative';
       case 'debug':
         return '#/debug';
       default:

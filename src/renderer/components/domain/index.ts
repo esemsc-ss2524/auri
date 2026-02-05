@@ -15,3 +15,16 @@ export type { GenericContentProps } from './GenericContent';
 
 export { JourneyPlanner } from './JourneyPlanner';
 export type { JourneyPlannerProps } from './JourneyPlanner';
+
+// Composable primitives for generative UI
+export { SmartForm } from './SmartForm';
+export type { SmartFormProps, FormField } from './SmartForm';
+
+export { SmartList } from './SmartList';
+export type { SmartListProps, ListItem } from './SmartList';
+
+export { EmailDraft } from './EmailDraft';
+export type { EmailDraftProps } from './EmailDraft';
+
+export { WorkflowCard } from './WorkflowCard';
+export type { WorkflowCardProps, WorkflowStep } from './WorkflowCard';

@@ -10,6 +10,12 @@ import { NoteToFlashcards } from '../components/domain/NoteToFlashcards';
 import { GenericContent } from '../components/domain/GenericContent';
 import { JourneyPlanner } from '../components/domain/JourneyPlanner';
 
+// Import composable primitives for generative UI
+import { SmartForm } from '../components/domain/SmartForm';
+import { SmartList } from '../components/domain/SmartList';
+import { EmailDraft } from '../components/domain/EmailDraft';
+import { WorkflowCard } from '../components/domain/WorkflowCard';
+
 // Component schemas using Zod
 export const eventSchema = z.object({
   title: z.string().describe('Event title or name'),
@@ -70,6 +76,65 @@ export const journeySchema = z.object({
   eventTitle: z.string().optional().describe('Optional event title'),
   eventDate: z.string().optional().describe('Optional event date'),
   eventTime: z.string().optional().describe('Optional event time'),
+});
+
+// Schemas for composable primitives (used in generative UI)
+export const smartFormSchema = z.object({
+  title: z.string().describe('Form title'),
+  description: z.string().optional().describe('Form description or instructions'),
+  fields: z.array(z.object({
+    id: z.string().describe('Unique field identifier'),
+    label: z.string().describe('Field label'),
+    type: z.enum(['text', 'email', 'number', 'date', 'time', 'textarea', 'select']).describe('Field input type'),
+    placeholder: z.string().optional().describe('Placeholder text'),
+    required: z.boolean().optional().describe('Whether field is required'),
+    options: z.array(z.string()).optional().describe('Options for select fields'),
+    defaultValue: z.string().optional().describe('Default value'),
+  })).describe('Form fields'),
+  submitLabel: z.string().optional().describe('Submit button label'),
+  actionType: z.string().optional().describe('Action to execute on submit'),
+});
+
+export const smartListSchema = z.object({
+  title: z.string().describe('List title'),
+  items: z.array(z.object({
+    id: z.string().describe('Unique item identifier'),
+    primary: z.string().describe('Primary text'),
+    secondary: z.string().optional().describe('Secondary text'),
+    icon: z.string().optional().describe('Icon name or emoji'),
+    metadata: z.record(z.unknown()).optional().describe('Additional item data'),
+  })).describe('List items'),
+  selectionMode: z.enum(['none', 'single', 'multi']).optional().describe('Selection mode'),
+  editable: z.boolean().optional().describe('Whether items can be edited'),
+  actions: z.array(z.object({
+    id: z.string(),
+    label: z.string(),
+    icon: z.string().optional(),
+  })).optional().describe('Available actions'),
+});
+
+export const emailDraftSchema = z.object({
+  to: z.string().optional().describe('Recipient email address'),
+  cc: z.string().optional().describe('CC recipients'),
+  bcc: z.string().optional().describe('BCC recipients'),
+  subject: z.string().optional().describe('Email subject'),
+  body: z.string().optional().describe('Email body content'),
+  replyTo: z.string().optional().describe('Reply-to address'),
+});
+
+export const workflowCardSchema = z.object({
+  title: z.string().describe('Workflow title'),
+  description: z.string().optional().describe('Workflow description'),
+  steps: z.array(z.object({
+    id: z.string().describe('Step identifier'),
+    title: z.string().describe('Step title'),
+    description: z.string().optional().describe('Step description'),
+    status: z.enum(['pending', 'current', 'completed', 'skipped']).describe('Step status'),
+    action: z.object({
+      type: z.string(),
+      payload: z.record(z.unknown()).optional(),
+    }).optional().describe('Action to execute for this step'),
+  })).describe('Workflow steps'),
 });
 
 /**
@@ -180,6 +245,31 @@ export const tamboComponents: TamboComponent[] = [
     description: 'Fallback component for screenshots that do not match specific categories. Displays extracted text and offers generic actions like copy, search, or save.',
     component: GenericContent,
     propsSchema: genericSchema,
+  },
+  // Composable primitives for generative UI
+  {
+    name: 'SmartForm',
+    description: 'A dynamic form component for collecting user input. Supports various field types (text, email, number, date, time, textarea, select). Use when you need to collect structured data from the user, such as contact details, booking information, or any multi-field input.',
+    component: SmartForm,
+    propsSchema: smartFormSchema,
+  },
+  {
+    name: 'SmartList',
+    description: 'An interactive list component with selection, editing, and action capabilities. Use for displaying contacts, items to choose from, search results, or any collection where the user needs to select, edit, or act on items.',
+    component: SmartList,
+    propsSchema: smartListSchema,
+  },
+  {
+    name: 'EmailDraft',
+    description: 'An email composition component for drafting and sending emails. Pre-populates to, cc, subject, and body fields. Use when the user wants to compose, reply to, or forward an email.',
+    component: EmailDraft,
+    propsSchema: emailDraftSchema,
+  },
+  {
+    name: 'WorkflowCard',
+    description: 'A multi-step workflow display showing progress through a sequence of steps. Each step can have an associated action. Use for guiding users through multi-step processes like booking, registration, or any sequential task.',
+    component: WorkflowCard,
+    propsSchema: workflowCardSchema,
   },
 ];
 
