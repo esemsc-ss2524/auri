@@ -56,7 +56,14 @@ export function DataTable({
     const lines: string[] = [];
     lines.push(cols.map(csvEscape).join(','));
     for (const row of rows.slice(0, 200)) {
-      lines.push(cols.map((_, colIdx) => csvEscape(row.values[colIdx])).join(','));
+      lines.push(
+        cols
+          .map((_, colIdx) => {
+            const value = row.values[colIdx] ?? '';
+            return csvEscape(value);
+          })
+          .join(','),
+      );
     }
     return { text: lines.join('\n') };
   }, [columns, rows]);
