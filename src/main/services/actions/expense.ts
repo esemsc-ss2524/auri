@@ -188,7 +188,15 @@ function formatExpenseAsCSV(payload: ExpensePayload): string {
  * Log expense - copies to clipboard and optionally saves to CSV
  */
 export async function logExpense(payload: ExpensePayload): Promise<{ message: string; total: string }> {
-  const normalized = normalizeExpensePayload(payload);
+  let normalized: ExpensePayload;
+  try {
+    normalized = normalizeExpensePayload(payload);
+  } catch (error) {
+    console.warn('logExpense: invalid payload', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw new Error('Could not log this expense because some details were missing or invalid.');
+  }
   const formattedTotal = formatCurrency(normalized.total, normalized.currency);
 
   // Copy formatted text to clipboard
