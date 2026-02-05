@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import fs from 'fs/promises';
 import path from 'path';
 import type { NextStep } from '../../shared/types';
+import { sanitizeNextStepPayload as sanitizeNextStepPayloadShared } from '../../shared/nextStepPayload';
 
 const NEXT_STEP_ACTION_IDS = [
   'calendar:create',
@@ -536,37 +537,10 @@ Output format:
     return this.getFallbackNextSteps(analysis);
   }
 
-  private sanitizeNextStepPayload(value: unknown, depth = 0): unknown {
-    if (depth > 4) return undefined;
-    if (value === null) return null;
-    if (typeof value === 'number' || typeof value === 'boolean') return value;
-    if (typeof value === 'string') return value.slice(0, 512);
-
-    const isSafeKey = (key: string) => /^[a-zA-Z0-9_.-]{1,64}$/.test(key);
-
-    if (Array.isArray(value)) {
-      const out = value.slice(0, 20)
-        .map((item) => this.sanitizeNextStepPayload(item, depth + 1))
-        .filter((item) => item !== undefined);
-      return out.length > 0 ? out : undefined;
-    }
-
-    if (typeof value === 'object') {
-      const obj = value as Record<string, unknown>;
-      const out: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(obj)) {
-        if (!isSafeKey(k)) continue;
-        const sanitized = this.sanitizeNextStepPayload(v, depth + 1);
-        if (sanitized !== undefined) {
-          out[k] = sanitized;
-        }
-
-        if (Object.keys(out).length >= 30) break;
-      }
-      return Object.keys(out).length > 0 ? out : undefined;
-    }
-
-    return undefined;
+  private sanitizeNextStepPayload(value: unknown): unknown {
+    // This sanitization is part of the trust boundary for LLM-provided next-step payloads.
+    // See `NEXT_STEP_PAYLOAD_LIMITS` and `NEXT_STEP_PAYLOAD_SAFE_KEY_RE` in `src/shared/nextStepPayload.ts`.
+    return sanitizeNextStepPayloadShared(value);
   }
 
   private buildCopyTextFromAnalysis(analysis: AnalysisResult): string {
