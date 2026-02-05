@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActionBar, MapEmbed } from '../shared';
 import type { Action, LatLng, RouteMode, RouteResult } from '../../../shared/types';
+import { runAuriActionFallback } from './auriActionFallback';
 
 type TravelMode = RouteMode;
 
@@ -132,6 +133,7 @@ export function JourneyPlanner({
     return `jp-${journeyPlannerInstanceCounter}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   }, []);
 
+  const [destinationInput, setDestinationInput] = useState(destination);
   const [origin, setOrigin] = useState('');
   const [travelMode, setTravelMode] = useState<TravelMode>('transit');
 
@@ -151,18 +153,32 @@ export function JourneyPlanner({
     else setCapabilityError(null);
   }, [mapsAvailable]);
 
+  useEffect(() => {
+    setDestinationInput(destination);
+  }, [destination]);
+
   // Resolve destination coords.
   useEffect(() => {
     let cancelled = false;
     setDestinationError(null);
 
-    if (destinationCoords) {
+    const query = destinationInput
+      .replace(/[\u0000-\u001F\u007F]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const maps = window.auriAPI?.maps;
+
+    const asCoords = query ? parseLatLng(query) : null;
+    if (asCoords) {
+      setResolvedDestination(asCoords);
+      return;
+    }
+
+    if (destinationCoords && query === destination.trim()) {
       setResolvedDestination(destinationCoords);
       return;
     }
 
-    const query = destination.trim();
-    const maps = window.auriAPI?.maps;
     if (!query || !mapsAvailable || !maps) {
       setResolvedDestination(null);
       return;
@@ -183,7 +199,7 @@ export function JourneyPlanner({
 
         const coords = result.data;
         if (!coords) {
-          setDestinationError('Destination not found');
+          setDestinationError('Destination not found. Try a more specific address.');
           setResolvedDestination(null);
           return;
         }
@@ -201,7 +217,7 @@ export function JourneyPlanner({
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [destination, destinationCoords, mapsAvailable]);
+  }, [destination, destinationCoords, destinationInput, mapsAvailable]);
 
   // Resolve origin coords.
   useEffect(() => {
@@ -338,7 +354,15 @@ export function JourneyPlanner({
   };
 
   const handleAction = (actionId: string) => {
-    if (!onAction) return;
+    const effectiveDestination = destinationInput.trim();
+
+    const runAction = (id: string, payload?: unknown) => {
+      if (onAction) {
+        onAction(id, payload);
+        return;
+      }
+      runAuriActionFallback(id, payload);
+    };
 
     if (actionId === 'calendar:create') {
       if (!route) {
@@ -347,7 +371,7 @@ export function JourneyPlanner({
       }
 
       const start = departBy || parseEventDateTime(eventDate, eventTime) || new Date();
-      const title = `Travel to ${eventTitle || destination}`;
+      const title = `Travel to ${eventTitle || effectiveDestination || 'destination'}`;
       const descriptionParts: string[] = [];
 
       if (route) {
@@ -360,19 +384,19 @@ export function JourneyPlanner({
         descriptionParts.push(`From: ${origin.trim()}`);
       }
 
-      onAction('calendar:create', {
+      runAction('calendar:create', {
         title,
         date: formatDateForCalendar(start),
         time: formatTimeForCalendar(start),
-        location: destination,
+        location: effectiveDestination,
         description: descriptionParts.join('\n'),
       });
       return;
     }
 
     if (actionId === 'maps:open') {
-      onAction('maps:open', {
-        destination,
+      runAction('maps:open', {
+        destination: effectiveDestination,
         destinationCoords: resolvedDestination ?? undefined,
         origin: origin.trim() || undefined,
         originCoords: resolvedOrigin ?? undefined,
@@ -381,7 +405,7 @@ export function JourneyPlanner({
       return;
     }
 
-    onAction(actionId);
+    runAction(actionId);
   };
 
   return (
@@ -389,7 +413,7 @@ export function JourneyPlanner({
       <header className="component-header">
         <div className="type-info">
           <h2>Journey Planner</h2>
-          <span className="hint">To: {destination}</span>
+          <span className="hint">To: {destinationInput}</span>
         </div>
       </header>
 
@@ -403,6 +427,17 @@ export function JourneyPlanner({
         </div>
 
         <div className="journey-form">
+          <label className="journey-label">To</label>
+          <div className="journey-origin-row">
+            <input
+              type="text"
+              value={destinationInput}
+              onChange={(e) => setDestinationInput(e.target.value)}
+              placeholder="Enter a destination"
+              disabled={!mapsAvailable}
+            />
+          </div>
+
           <label className="journey-label">From</label>
           <div className="journey-origin-row">
             <input
@@ -474,7 +509,12 @@ export function JourneyPlanner({
         </div>
       </div>
 
-      <ActionBar actions={actions} onAction={handleAction} loading={isLoadingRoute} disabled={!destination.trim() || !mapsAvailable} />
+      <ActionBar
+        actions={actions}
+        onAction={handleAction}
+        loading={isLoadingRoute}
+        disabled={!destinationInput.trim() || !mapsAvailable}
+      />
     </div>
   );
 }

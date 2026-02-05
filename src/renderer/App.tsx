@@ -643,16 +643,25 @@ function OverlayApp() {
     }
 
     if (step.uiType === 'map') {
-      await window.auriAPI.window.spawn('map', step.data);
+      const result = await window.auriAPI.window.spawn('map', step.data);
+      if (!result.success) {
+        setError(result.error || 'Failed to open journey planner');
+        setStatus('error');
+      }
       return;
     }
 
-    await window.auriAPI.window.spawn('ui', {
+    const result = await window.auriAPI.window.spawn('ui', {
       title: step.title ?? step.label,
       instruction: step.instruction,
       seedAnalysis: analysis ?? undefined,
       screenshotPath: screenshot?.path,
     } satisfies UIWindowData);
+
+    if (!result.success) {
+      setError(result.error || 'Failed to open task window');
+      setStatus('error');
+    }
   };
 
   // Create context helpers to pass Gemini analysis to Tambo

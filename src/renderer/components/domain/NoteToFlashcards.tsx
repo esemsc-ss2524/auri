@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
 import { EditableField, ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
+import { runAuriActionFallback } from './auriActionFallback';
 
 interface Flashcard {
   front: string;
@@ -74,7 +75,15 @@ export function NoteToFlashcards({
   };
 
   const handleAction = (actionId: string) => {
-    if (!onAction) return;
+    if (!onAction) {
+      if (actionId === 'flashcards:export') {
+        runAuriActionFallback(actionId, { topic, cards, source });
+        return;
+      }
+
+      runAuriActionFallback(actionId);
+      return;
+    }
     if (actionId === 'flashcards:export') {
       onAction(actionId, { topic, cards, source });
     } else {

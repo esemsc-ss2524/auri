@@ -1,6 +1,7 @@
 import { useTamboComponentState } from '@tambo-ai/react';
 import { ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
+import { runAuriActionFallback } from './auriActionFallback';
 
 export interface GenericContentProps {
   extractedText?: string;
@@ -26,7 +27,6 @@ export function GenericContent({
   const actionOptions = [
     { id: 'copy', label: 'Copy text to clipboard' },
     { id: 'search', label: 'Search web for this' },
-    { id: 'note', label: 'Save as note' },
   ];
 
   const actions: Action[] = [
@@ -35,12 +35,25 @@ export function GenericContent({
   ];
 
   const handleAction = (actionId: string) => {
-    if (!onAction) return;
     if (actionId === 'generic:execute') {
-      onAction(selectedAction || 'copy', { text: extractedText, summary });
-    } else {
-      onAction(actionId);
+      const next = selectedAction || 'copy';
+      const payload = { text: extractedText, summary };
+
+      if (!onAction) {
+        runAuriActionFallback(next, payload);
+        return;
+      }
+
+      onAction(next, payload);
+      return;
     }
+
+    if (!onAction) {
+      runAuriActionFallback(actionId);
+      return;
+    }
+
+    onAction(actionId);
   };
 
   const displayText = extractedText || summary || 'No text extracted';

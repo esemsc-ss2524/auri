@@ -1,6 +1,7 @@
 import { useTamboComponentState } from '@tambo-ai/react';
 import { EditableField, ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
+import { runAuriActionFallback } from './auriActionFallback';
 
 export interface EventToCalendarProps {
   title: string;
@@ -34,26 +35,25 @@ export function EventToCalendar({
 
   const actions: Action[] = [
     { id: 'calendar:create', label: 'Add to Calendar', type: 'primary' },
-    ...(location.trim()
-      ? [{ id: 'journey:plan', label: 'Plan Journey', type: 'secondary' } as const]
-      : []),
     { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
   ];
 
   const handleAction = (actionId: string) => {
-    if (!onAction) return;
-    if (actionId === 'calendar:create') {
-      onAction(actionId, { title, date, time, location, description });
-    } else if (actionId === 'journey:plan') {
-      onAction(actionId, {
-        destination: location,
-        eventTitle: title,
-        eventDate: date,
-        eventTime: time,
-      });
-    } else {
-      onAction(actionId);
+    const payload = actionId === 'calendar:create'
+      ? { title, date, time, location, description }
+      : undefined;
+
+    if (!onAction) {
+      runAuriActionFallback(actionId, payload);
+      return;
     }
+
+    if (payload) {
+      onAction(actionId, payload);
+      return;
+    }
+
+    onAction(actionId);
   };
 
   return (

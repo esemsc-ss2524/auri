@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
 import { EditableField, ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
+import { runAuriActionFallback } from './auriActionFallback';
 
 interface TaskItem {
   text: string;
@@ -74,7 +75,15 @@ export function ChecklistToTasks({
   };
 
   const handleAction = (actionId: string) => {
-    if (!onAction) return;
+    if (!onAction) {
+      if (actionId === 'tasks:create') {
+        runAuriActionFallback(actionId, { title, items, dueDate });
+        return;
+      }
+
+      runAuriActionFallback(actionId);
+      return;
+    }
     if (actionId === 'tasks:create') {
       onAction(actionId, { title, items, dueDate });
     } else {

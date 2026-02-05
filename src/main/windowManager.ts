@@ -80,7 +80,7 @@ export class WindowManager {
 
       try {
         const child = this.spawnChildWindow(parentWindow.id, type, data);
-        return { success: true, windowId: child.id };
+        return { success: true, data: { windowId: child.id } };
       } catch (error) {
         return { success: false, error: error instanceof Error ? error.message : 'Failed to spawn window' };
       }
@@ -297,9 +297,23 @@ export class WindowManager {
     const defaults = WINDOW_DEFAULTS[type];
     const parentBounds = parent.window.getBounds();
 
-    // Position child window next to parent
-    const x = parentBounds.x + parentBounds.width + 10;
-    const y = parentBounds.y;
+    const display = screen.getDisplayMatching(parentBounds);
+    const padding = 20;
+
+    // Position child window next to parent.
+    // Clamp to screen bounds to avoid creating windows off-screen.
+    let x = parentBounds.x + parentBounds.width + 10;
+    let y = parentBounds.y;
+
+    const maxX = display.bounds.x + display.bounds.width - defaults.width - padding;
+    const maxY = display.bounds.y + display.bounds.height - defaults.height - padding;
+
+    if (x > maxX) {
+      x = parentBounds.x - defaults.width - 10;
+    }
+
+    x = Math.max(display.bounds.x + padding, Math.min(x, maxX));
+    y = Math.max(display.bounds.y + padding, Math.min(y, maxY));
 
     const window = new BrowserWindow({
       width: defaults.width,
@@ -367,6 +381,15 @@ export class WindowManager {
     });
 
     console.log(`Spawned ${type} window ${window.id} as child of ${parentId}`);
+
+    if (type === 'ui' && data && typeof data === 'object') {
+      const instruction = (data as { instruction?: unknown }).instruction;
+      if (typeof instruction === 'string' && instruction.trim()) {
+        const compact = instruction.replace(/\s+/g, ' ').trim();
+        console.log(`UI window ${window.id} instruction: ${compact.slice(0, 500)}`);
+      }
+    }
+
     return window;
   }
 
