@@ -1,9 +1,13 @@
 import { clipboard } from 'electron';
+import fs from 'fs/promises';
+import os from 'os';
+import path from 'path';
 import { createCalendarEvent, type CalendarEventPayload } from './calendar';
 import { createTasks, type TasksPayload } from './tasks';
 import { logExpense, type ExpensePayload } from './expense';
 import { exportFlashcards, type FlashcardsPayload } from './flashcards';
 import { openInMaps } from '../maps';
+import { appendToJsonlCollection, ensureDir } from '../userData';
 
 export type ActionType =
   | 'calendar:create'
@@ -11,6 +15,14 @@ export type ActionType =
   | 'expense:log'
   | 'flashcards:export'
   | 'maps:open'
+  | 'file:save'
+  | 'reading-list:add'
+  | 'recipe-book:add'
+  | 'wishlist:add'
+  | 'bookmark:save'
+  | 'url:open'
+  | 'url:expand'
+  | 'scan:verify'
   | 'copy'
   | 'search'
   | 'dismiss';
@@ -61,6 +73,139 @@ export async function executeAction(type: string, payload: unknown): Promise<Act
         return { success: true, message: 'Opening search results...' };
       }
 
+      case 'url:open': {
+        const { shell } = await import('electron');
+        const url = typeof payload === 'string'
+          ? payload
+          : (payload as { url?: string })?.url || '';
+        const trimmed = url.trim();
+        if (!trimmed) {
+          return { success: false, error: 'Missing URL' };
+        }
+
+        const parsed = (() => {
+          try {
+            return new URL(trimmed);
+          } catch {
+            return null;
+          }
+        })();
+
+        if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+          return { success: false, error: 'URL must start with http:// or https://' };
+        }
+
+        await shell.openExternal(parsed.toString());
+        return { success: true, message: 'Opening link...' };
+      }
+
+      case 'url:expand': {
+        const url = typeof payload === 'string'
+          ? payload
+          : (payload as { url?: string })?.url || '';
+        const trimmed = url.trim();
+        if (!trimmed) {
+          return { success: false, error: 'Missing URL' };
+        }
+
+        const parsed = (() => {
+          try {
+            return new URL(trimmed);
+          } catch {
+            return null;
+          }
+        })();
+        if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+          return { success: false, error: 'URL must start with http:// or https://' };
+        }
+
+        const expand = async (source: string): Promise<string> => {
+          const attempt = async (method: 'HEAD' | 'GET'): Promise<string> => {
+            const controller = new AbortController();
+            const id = setTimeout(() => controller.abort(), 5000);
+            try {
+              const res = await fetch(source, {
+                method,
+                redirect: 'follow',
+                signal: controller.signal,
+              });
+              return res.url || source;
+            } finally {
+              clearTimeout(id);
+            }
+          };
+
+          try {
+            return await attempt('HEAD');
+          } catch {
+            return await attempt('GET');
+          }
+        };
+
+        const expanded = await expand(parsed.toString());
+        clipboard.writeText(expanded);
+        return {
+          success: true,
+          message: 'Expanded URL copied to clipboard.',
+          data: { expanded },
+        };
+      }
+
+      case 'scan:verify': {
+        const url = typeof payload === 'string'
+          ? payload
+          : (payload as { url?: string })?.url || '';
+        const trimmed = url.trim();
+        if (!trimmed) {
+          return { success: false, error: 'Missing URL' };
+        }
+
+        const parsed = (() => {
+          try {
+            return new URL(trimmed);
+          } catch {
+            return null;
+          }
+        })();
+
+        if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+          return { success: false, error: 'URL must start with http:// or https://' };
+        }
+
+        const shortenerHosts = new Set([
+          'bit.ly',
+          't.co',
+          'tinyurl.com',
+          'goo.gl',
+          'ow.ly',
+          'buff.ly',
+          'rebrand.ly',
+          'is.gd',
+          'cutt.ly',
+          'rb.gy',
+        ]);
+
+        const host = parsed.hostname.toLowerCase();
+        const usesShortener = shortenerHosts.has(host);
+        const insecure = parsed.protocol === 'http:';
+
+        const verdict = insecure
+          ? 'This link uses http (not https).'
+          : usesShortener
+            ? 'This looks like a shortened link. Consider expanding it before opening.'
+            : 'No obvious issues detected.';
+
+        return {
+          success: true,
+          message: verdict,
+          data: {
+            url: parsed.toString(),
+            insecure,
+            usesShortener,
+          },
+        };
+      }
+
       case 'maps:open': {
         const obj = (payload ?? {}) as Partial<{
           destination: unknown;
@@ -106,6 +251,123 @@ export async function executeAction(type: string, payload: unknown): Promise<Act
           originCoords,
         });
         return { success: true, message: 'Opening directions...' };
+      }
+
+      case 'file:save': {
+        const obj = (payload ?? {}) as Partial<{
+          screenshotPath: unknown;
+          sourcePath: unknown;
+          folder: unknown;
+          subfolder: unknown;
+        }>;
+
+        const sourcePath = typeof obj.sourcePath === 'string'
+          ? obj.sourcePath
+          : typeof obj.screenshotPath === 'string'
+            ? obj.screenshotPath
+            : undefined;
+
+        if (!sourcePath || !sourcePath.trim()) {
+          return { success: false, error: 'Missing source path for file save' };
+        }
+
+        const folder = typeof obj.folder === 'string' ? obj.folder.trim() : 'Saved';
+        const subfolder = typeof obj.subfolder === 'string' ? obj.subfolder.trim() : '';
+
+        const safeSegment = (value: string): string => {
+          const trimmed = value.trim();
+          const collapsed = trimmed.replace(/\s+/g, ' ');
+          return collapsed.replace(/[^a-zA-Z0-9 _\-]/g, '').slice(0, 64) || 'Saved';
+        };
+
+        const baseDir = path.join(os.homedir(), 'Pictures', 'Auri');
+        const dir = path.join(baseDir, safeSegment(folder), subfolder ? safeSegment(subfolder) : '');
+        await ensureDir(dir);
+
+        const ext = path.extname(sourcePath) || '.png';
+        const fileName = `auri-${Date.now()}${ext}`;
+        const destPath = path.join(dir, fileName);
+        await fs.copyFile(sourcePath, destPath);
+
+        return {
+          success: true,
+          message: 'Saved file to Pictures/Auri.',
+          data: { destPath },
+        };
+      }
+
+      case 'reading-list:add': {
+        const obj = (payload ?? {}) as Partial<{
+          title: unknown;
+          author: unknown;
+          isbn: unknown;
+          sourceLink: unknown;
+        }>;
+
+        const title = typeof obj.title === 'string' ? obj.title.trim() : '';
+        if (!title) {
+          return { success: false, error: 'Missing book title' };
+        }
+
+        const filePath = await appendToJsonlCollection('reading-list.jsonl', {
+          title,
+          author: typeof obj.author === 'string' && obj.author.trim() ? obj.author.trim() : undefined,
+          isbn: typeof obj.isbn === 'string' && obj.isbn.trim() ? obj.isbn.trim() : undefined,
+          sourceLink:
+            typeof obj.sourceLink === 'string' && obj.sourceLink.trim() ? obj.sourceLink.trim() : undefined,
+        });
+
+        return {
+          success: true,
+          message: 'Added to reading list.',
+          data: { filePath },
+        };
+      }
+
+      case 'recipe-book:add': {
+        const obj = (payload ?? {}) as Record<string, unknown>;
+
+        const title = typeof obj.title === 'string' ? obj.title.trim() : '';
+        if (!title) {
+          return { success: false, error: 'Missing recipe title' };
+        }
+
+        const filePath = await appendToJsonlCollection('recipe-book.jsonl', obj);
+        return {
+          success: true,
+          message: 'Saved to recipe book.',
+          data: { filePath },
+        };
+      }
+
+      case 'wishlist:add': {
+        const obj = (payload ?? {}) as Record<string, unknown>;
+        const name = typeof obj.name === 'string' ? obj.name.trim() : '';
+        if (!name) {
+          return { success: false, error: 'Missing product name' };
+        }
+
+        const filePath = await appendToJsonlCollection('wishlist.jsonl', obj);
+        return {
+          success: true,
+          message: 'Added to wishlist.',
+          data: { filePath },
+        };
+      }
+
+      case 'bookmark:save': {
+        const obj = (payload ?? {}) as Record<string, unknown>;
+        const content = typeof obj.content === 'string' ? obj.content.trim() : '';
+        if (!content) {
+          return { success: false, error: 'Missing post content' };
+        }
+
+        const filePath = await appendToJsonlCollection('bookmarks.jsonl', obj);
+        return {
+          success: true,
+          message: 'Saved bookmark.',
+          data: { filePath },
+        };
       }
 
       case 'dismiss': {

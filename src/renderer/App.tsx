@@ -9,6 +9,14 @@ import {
   InteractableReceipt,
   InteractableFlashcards,
   InteractableGeneric,
+  InteractableMeme,
+  InteractableBook,
+  InteractableMath,
+  InteractableRecipe,
+  InteractableProduct,
+  InteractableSocialPost,
+  InteractableQRCode,
+  InteractableHandwriting,
 } from './tambo/registry';
 import { TamboRenderer } from './components/TamboRenderer';
 import { MapWindow } from './windows/MapWindow';
@@ -187,6 +195,130 @@ function InteractableContent({
           onAction={onAction}
         />
       );
+
+    case 'meme':
+      return (
+        <InteractableMeme
+          interactableId={interactableId}
+          caption={props.caption as string}
+          template={props.template as string}
+          tags={(props.tags as string[]) || []}
+          source={props.source as string}
+          category={props.category as any}
+          onAction={onAction}
+        />
+      );
+
+    case 'book':
+      return (
+        <InteractableBook
+          interactableId={interactableId}
+          title={(props.title as string) || 'Untitled book'}
+          author={props.author as string}
+          isbn={props.isbn as string}
+          genre={(props.genre as string[]) || []}
+          publicationYear={props.publicationYear as number}
+          synopsis={props.synopsis as string}
+          sourceLink={props.sourceLink as string}
+          onAction={onAction}
+        />
+      );
+
+    case 'math':
+      return (
+        <InteractableMath
+          interactableId={interactableId}
+          equations={(props.equations as any[]) || []}
+          context={props.context as string}
+          difficulty={props.difficulty as any}
+          onAction={onAction}
+        />
+      );
+
+    case 'recipe':
+      return (
+        <InteractableRecipe
+          interactableId={interactableId}
+          title={(props.title as string) || 'Untitled recipe'}
+          servings={props.servings as number}
+          prepTime={props.prepTime as string}
+          cookTime={props.cookTime as string}
+          ingredients={(props.ingredients as any[]) || []}
+          instructions={(props.instructions as string[]) || []}
+          tags={(props.tags as string[]) || []}
+          sourceUrl={props.sourceUrl as string}
+          calories={props.calories as number}
+          onAction={onAction}
+        />
+      );
+
+    case 'product': {
+      const rawPrice = props.price as any;
+      const safeAmount = typeof rawPrice?.amount === 'number' && Number.isFinite(rawPrice.amount)
+        ? rawPrice.amount
+        : 0;
+      const safeCurrency = typeof rawPrice?.currency === 'string' && rawPrice.currency.trim()
+        ? rawPrice.currency
+        : 'USD';
+
+      return (
+        <InteractableProduct
+          interactableId={interactableId}
+          name={(props.name as string) || 'Untitled product'}
+          brand={props.brand as string}
+          price={{ amount: safeAmount, currency: safeCurrency, originalPrice: rawPrice?.originalPrice }}
+          rating={props.rating as number}
+          reviews={props.reviews as number}
+          availability={props.availability as any}
+          merchant={props.merchant as string}
+          productUrl={props.productUrl as string}
+          features={(props.features as string[]) || []}
+          onAction={onAction}
+        />
+      );
+    }
+
+    case 'social-post':
+      return (
+        <InteractableSocialPost
+          interactableId={interactableId}
+          platform={(props.platform as any) || 'other'}
+          author={props.author as string}
+          username={props.username as string}
+          content={(props.content as string) || ''}
+          timestamp={props.timestamp as string}
+          hashtags={(props.hashtags as string[]) || []}
+          mentions={(props.mentions as string[]) || []}
+          postUrl={props.postUrl as string}
+          onAction={onAction}
+        />
+      );
+
+    case 'qr-code':
+      return (
+        <InteractableQRCode
+          interactableId={interactableId}
+          type={(props.type as any) || 'other'}
+          content={(props.content as string) || ''}
+          decodedUrl={props.decodedUrl as string}
+          onAction={onAction}
+        />
+      );
+
+    case 'handwriting':
+      return (
+        <InteractableHandwriting
+          interactableId={interactableId}
+          transcription={(props.transcription as string) || ''}
+          confidence={(props.confidence as number) || 0}
+          language={props.language as string}
+          containsDiagrams={props.containsDiagrams as boolean}
+          containsLists={props.containsLists as boolean}
+          suggestedType={props.suggestedType as any}
+          corrections={props.corrections as any}
+          onAction={onAction}
+        />
+      );
     default:
       return (
         <InteractableGeneric
@@ -304,7 +436,14 @@ function OverlayApp() {
     setActionMessage(null);
 
     try {
-      const actionPayload = payload || analysis?.props;
+      const screenshotPath = screenshot?.path;
+      const basePayload = payload ?? analysis?.props;
+      const actionPayload = screenshotPath
+        && basePayload
+        && typeof basePayload === 'object'
+        && !Array.isArray(basePayload)
+        ? { ...(basePayload as Record<string, unknown>), screenshotPath }
+        : basePayload;
       const result = await window.auriAPI.executeAction(actionId, actionPayload);
 
       if (result.success) {
@@ -668,6 +807,10 @@ function OverlayApp() {
   const contextHelpers = useMemo<ContextHelpers>(() => {
     if (!analysis) return EMPTY_CONTEXT_HELPERS;
 
+    const history = Array.isArray(sharedState.analysisHistory)
+      ? sharedState.analysisHistory
+      : [];
+
     return {
       geminiAnalysis: () => ({
         key: 'geminiAnalysis',
@@ -679,12 +822,16 @@ function OverlayApp() {
           message: analysis.message,
         }),
       }),
+      analysisHistory: () => ({
+        key: 'analysisHistory',
+        value: JSON.stringify(history),
+      }),
       currentComponent: () => ({
         key: 'currentComponent',
-        value: `The user is viewing a ${analysis.classification.type} component with the following data: ${JSON.stringify(analysis.props)}. Help them refine or modify this data through conversation. When they ask to change something, update the corresponding field in the interactable component.`,
+        value: `The user is viewing a ${analysis.classification.type} component with the following data: ${JSON.stringify(analysis.props)}. Recent screenshot history: ${JSON.stringify(history.slice(-5))}. Help them refine or modify this data through conversation. When they ask to change something, update the corresponding field in the interactable component.`,
       }),
     };
-  }, [analysis]);
+  }, [analysis, sharedState.analysisHistory]);
 
   // Get just the filename from the path
   const getFilename = (filepath: string) => {

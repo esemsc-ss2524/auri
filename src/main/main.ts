@@ -78,6 +78,14 @@ const setupIPC = (): void => {
       console.log(`Starting LLM analysis for: ${imagePath}`);
       const result = await llmService.analyze(imagePath);
       console.log(`LLM analysis complete:`, result.classification);
+
+      if (windowManager) {
+        windowManager.updateSharedState({
+          analysis: result,
+          screenshotPath: imagePath,
+          analysisHistory: llmService.getAnalysisHistorySnapshot(),
+        });
+      }
       return { success: true, data: result };
     } catch (error) {
       console.error('LLM analysis failed:', error);
