@@ -190,6 +190,10 @@ export function UIWindow() {
       ? `${seedPropsRaw.slice(0, MAX_SEED_PROPS_CHARS)}…`
       : seedPropsRaw;
 
+    const extractedDataForContext = seedPropsRaw.length > MAX_SEED_PROPS_CHARS
+      ? seedProps
+      : seedAnalysis.props;
+
     const helpers: ContextHelpers = {
       geminiAnalysis: () => ({
         key: 'geminiAnalysis',
@@ -197,7 +201,7 @@ export function UIWindow() {
           type: seedAnalysis.classification.type,
           confidence: seedAnalysis.classification.confidence,
           component: seedAnalysis.component,
-          extractedData: seedAnalysis.props,
+          extractedData: extractedDataForContext,
           message: seedAnalysis.message,
         }),
       }),
