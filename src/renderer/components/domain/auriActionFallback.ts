@@ -1,15 +1,7 @@
 import type { IPCResponse } from '../../../shared/types';
+import { ANALYSIS_ACTION_IDS } from '../../../shared/actionIds';
 
-const KNOWN_ACTION_IDS = new Set<string>([
-  'calendar:create',
-  'tasks:create',
-  'expense:log',
-  'flashcards:export',
-  'maps:open',
-  'copy',
-  'search',
-  'dismiss',
-]);
+const KNOWN_ACTION_IDS = new Set<string>(ANALYSIS_ACTION_IDS);
 
 export function runAuriActionFallback(actionId: string, payload?: unknown): void {
   const api = window.auriAPI;

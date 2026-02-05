@@ -2,19 +2,8 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import fs from 'fs/promises';
 import path from 'path';
 import type { NextStep } from '../../shared/types';
+import { ANALYSIS_ACTION_IDS, NEXT_STEP_ACTION_IDS } from '../../shared/actionIds';
 import { sanitizeNextStepPayload as sanitizeNextStepPayloadShared } from '../../shared/nextStepPayload';
-
-const NEXT_STEP_ACTION_IDS = [
-  'calendar:create',
-  'tasks:create',
-  'expense:log',
-  'flashcards:export',
-  'maps:open',
-  'copy',
-  'search',
-] as const;
-
-const ANALYSIS_ACTION_IDS = [...NEXT_STEP_ACTION_IDS, 'dismiss'] as const;
 
 const NEXT_STEP_UI_TYPES = ['map', 'tambo'] as const;
 
