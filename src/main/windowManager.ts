@@ -200,18 +200,21 @@ export class WindowManager {
     }
 
     // Send screenshot data after the window loads
+    // Use a small delay to ensure React has finished mounting and registering event handlers
     window.webContents.on('did-finish-load', () => {
-      window.webContents.send('screenshot:new', {
-        path: screenshotPath,
-        timestamp: Date.now(),
-      });
+      setTimeout(() => {
+        window.webContents.send('screenshot:new', {
+          path: screenshotPath,
+          timestamp: Date.now(),
+        });
 
-      // Also send window init info
-      window.webContents.send('window:init', {
-        type: 'overlay',
-        id: window.id,
-        data: { screenshotPath },
-      });
+        // Also send window init info
+        window.webContents.send('window:init', {
+          type: 'overlay',
+          id: window.id,
+          data: { screenshotPath },
+        });
+      }, 100); // Small delay to ensure React is ready
     });
 
     // Keyboard shortcuts
