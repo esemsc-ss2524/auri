@@ -1,6 +1,7 @@
 import { useTamboComponentState } from '@tambo-ai/react';
 import { EditableField, ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
+import { runAuriActionFallback } from './auriActionFallback';
 
 interface ReceiptItem {
   name: string;
@@ -44,9 +45,11 @@ export function ReceiptToExpense({
   category: initialCategory,
   onAction,
 }: ReceiptToExpenseProps) {
+  const totalSeed = typeof initialTotal === 'number' && Number.isFinite(initialTotal) ? initialTotal : 0;
+
   // Use Tambo component state for AI-updatable fields
   const [merchant = initialMerchant, setMerchant] = useTamboComponentState<string>('merchant', initialMerchant, initialMerchant);
-  const [total = initialTotal.toString(), setTotal] = useTamboComponentState<string>('total', initialTotal.toString(), initialTotal.toString());
+  const [total = totalSeed.toString(), setTotal] = useTamboComponentState<string>('total', totalSeed.toString(), totalSeed.toString());
   const [currency = initialCurrency] = useTamboComponentState<string>('currency', initialCurrency, initialCurrency);
   const [date = initialDate || '', setDate] = useTamboComponentState<string>('date', initialDate || '', initialDate || '');
   const [items = initialItems || []] = useTamboComponentState<ReceiptItem[]>('items', initialItems || [], initialItems || []);
@@ -58,25 +61,35 @@ export function ReceiptToExpense({
   ];
 
   const handleAction = (actionId: string) => {
-    if (!onAction) return;
-    if (actionId === 'expense:log') {
-      onAction(actionId, {
-        merchant,
-        total: parseFloat(total || '0') || 0,
-        currency,
-        date,
-        items,
-        category,
-      });
-    } else {
-      onAction(actionId);
+    const payload = actionId === 'expense:log'
+      ? {
+          merchant,
+          total: parseFloat(total || '0') || 0,
+          currency,
+          date,
+          items,
+          category,
+        }
+      : undefined;
+
+    if (!onAction) {
+      runAuriActionFallback(actionId, payload);
+      return;
     }
+
+    if (payload) {
+      onAction(actionId, payload);
+      return;
+    }
+
+    onAction(actionId);
   };
 
   const formatCurrency = (amount: number) => {
     const symbols: Record<string, string> = { USD: '$', EUR: '€', GBP: '£' };
     const symbol = symbols[currency] || currency;
-    return `${symbol}${amount.toFixed(2)}`;
+    const safeAmount = Number.isFinite(amount) ? amount : 0;
+    return `${symbol}${safeAmount.toFixed(2)}`;
   };
 
   return (

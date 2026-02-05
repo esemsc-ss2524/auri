@@ -2,17 +2,8 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import fs from 'fs/promises';
 import path from 'path';
 import type { NextStep } from '../../shared/types';
+import { ANALYSIS_ACTION_IDS, NEXT_STEP_ACTION_IDS } from '../../shared/actionIds';
 import { sanitizeNextStepPayload as sanitizeNextStepPayloadShared } from '../../shared/nextStepPayload';
-
-const NEXT_STEP_ACTION_IDS = [
-  'calendar:create',
-  'tasks:create',
-  'expense:log',
-  'flashcards:export',
-  'maps:open',
-  'copy',
-  'search',
-] as const;
 
 const NEXT_STEP_UI_TYPES = ['map', 'tambo'] as const;
 
@@ -169,6 +160,8 @@ export class LLMService {
    * Build the analysis prompt
    */
   private buildPrompt(): string {
+    const actionIds = ANALYSIS_ACTION_IDS;
+
     return `Analyze this screenshot and determine what type of content it contains.
 
 CLASSIFICATION TYPES:
@@ -206,6 +199,15 @@ Respond with ONLY valid JSON in this exact format (no markdown, no explanation):
   ],
   "message": "A brief, friendly 1-2 sentence description of what you found. Example: 'I found an event! It looks like a jazz concert at Blue Note on February 15th.'"
 }
+
+ACTION IDS (for suggestedActions):
+${JSON.stringify(actionIds, null, 2)}
+
+Rules for suggestedActions:
+- Use ONLY action ids from ACTION IDS.
+- Never invent new action ids.
+- Prefer the primary action that matches the classification (calendar/tasks/expense/flashcards).
+- Always include a secondary "dismiss" action.
 
 PROPS EXAMPLES:
 
@@ -381,6 +383,9 @@ Rules:
   - kind=action: an executable actionId from capabilities.actions
   - kind=ui + uiType=map: open a journey planner window. Only include if you have a non-empty destination.
   - kind=ui + uiType=tambo: open a new UI window where Tambo generates a UI from registered components.
+- For kind=ui + uiType=tambo:
+  - The instruction must explicitly name at least one component from capabilities.tamboComponents (exact string).
+  - The instruction should mention which built-in action buttons the UI should expose (from capabilities.actions).
 - Keep labels short and user-friendly.
 - Never invent new actionIds.
 - Respond with ONLY valid JSON (no markdown, no explanation).
@@ -439,6 +444,7 @@ Output format:
     if (parsedWhole) {
       const rawSteps = Array.isArray(parsedWhole.nextSteps) ? parsedWhole.nextSteps : [];
       const normalized = this.normalizeNextSteps(rawSteps, analysis);
+      this.logNextStepInstructions(normalized);
       return normalized.length > 0 ? normalized : this.getFallbackNextSteps(analysis);
     }
 
@@ -514,6 +520,7 @@ Output format:
           const rawSteps = tryParseArray(jsonStr.slice(arrayStart, arrayEnd + 1));
           if (rawSteps) {
             const normalized = this.normalizeNextSteps(rawSteps, analysis);
+            this.logNextStepInstructions(normalized);
             if (normalized.length > 0) return normalized;
           }
         }
@@ -527,14 +534,31 @@ Output format:
           if (parsed) {
             const rawSteps = Array.isArray(parsed.nextSteps) ? parsed.nextSteps : [];
             const normalized = this.normalizeNextSteps(rawSteps, analysis);
+            this.logNextStepInstructions(normalized);
             if (normalized.length > 0) return normalized;
           }
         }
       }
     }
 
-    console.warn('Failed to recover next steps JSON; falling back');
+    console.warn('Failed to recover next steps JSON; falling back', {
+      raw: jsonStr.replace(/\s+/g, ' ').slice(0, 2000),
+    });
     return this.getFallbackNextSteps(analysis);
+  }
+
+  private logNextStepInstructions(steps: NextStep[]): void {
+    const tamboSteps = steps.filter(
+      (step): step is Extract<NextStep, { kind: 'ui'; uiType: 'tambo' }> =>
+        step.kind === 'ui' && step.uiType === 'tambo',
+    );
+
+    if (tamboSteps.length === 0) return;
+
+    for (const step of tamboSteps) {
+      const compact = step.instruction.replace(/\s+/g, ' ').trim();
+      console.log(`Next-step tambo instruction (${step.id}): ${compact.slice(0, 600)}`);
+    }
   }
 
   private sanitizeNextStepPayload(value: unknown): unknown {
@@ -676,6 +700,34 @@ Output format:
       }
     }
 
+    const getStringProp = (key: string): string | undefined => {
+      const value = analysis.props[key];
+      return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+    };
+
+    const rawLocation = getStringProp('location');
+    const location = rawLocation
+      ? rawLocation.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').slice(0, 300).trim()
+      : undefined;
+    if (
+      analysis.classification.type === 'event' &&
+      location &&
+      !steps.some((step) => step.kind === 'ui' && step.uiType === 'map')
+    ) {
+      steps.unshift({
+        id: ensureUniqueId('journey-plan'),
+        label: 'Plan journey',
+        kind: 'ui',
+        uiType: 'map',
+        data: {
+          destination: location,
+          eventTitle: getStringProp('title'),
+          eventDate: getStringProp('date'),
+          eventTime: getStringProp('time'),
+        },
+      });
+    }
+
     return steps.slice(0, 3);
   }
 
@@ -774,11 +826,32 @@ Output format:
    */
   private normalizeActions(actions: unknown, type: ClassificationType): SuggestedAction[] {
     if (Array.isArray(actions) && actions.length > 0) {
-      return actions.map(a => ({
-        id: a.id || 'action',
-        label: a.label || 'Action',
-        type: a.type === 'primary' ? 'primary' : 'secondary',
-      }));
+      const allowed = new Set<string>(ANALYSIS_ACTION_IDS);
+      const normalized: SuggestedAction[] = actions
+        .map((action): SuggestedAction | null => {
+          if (!action || typeof action !== 'object') return null;
+          const a = action as { id?: unknown; label?: unknown; type?: unknown };
+          const id = typeof a.id === 'string' ? a.id.trim() : '';
+          if (!id || !allowed.has(id)) return null;
+
+          const label = typeof a.label === 'string' && a.label.trim() ? a.label.trim() : 'Action';
+          const kind: SuggestedAction['type'] = a.type === 'primary' ? 'primary' : 'secondary';
+
+          return {
+            id,
+            label,
+            type: kind,
+          };
+        })
+        .filter((action): action is SuggestedAction => action !== null);
+
+      if (normalized.length === 0) {
+        console.warn('All suggestedActions were invalid; falling back to defaults', { type });
+        return this.normalizeActions(undefined, type);
+      }
+
+      const hasDismiss = normalized.some((action) => action.id === 'dismiss');
+      return hasDismiss ? normalized : [...normalized, { id: 'dismiss', label: 'Dismiss', type: 'secondary' }];
     }
 
     // Default actions based on classification type
