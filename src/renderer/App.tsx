@@ -275,6 +275,7 @@ function InteractableContent({
           interactableId={interactableId}
           equations={(props.equations as any[]) || []}
           context={props.context as string}
+          plainText={props.plainText as string}
           onAction={onAction}
         />
       );

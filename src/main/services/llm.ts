@@ -346,6 +346,14 @@ For NoteToFlashcards:
   ]
 }
 
+For MathToLatex:
+{
+  "equations": [
+    { "latex": "\\\\int_{-\\\\infty}^{\\\\infty} e^{-x^2} dx = \\\\sqrt{\\\\pi}", "plainText": "integral from -inf to inf of e^(-x^2) dx = sqrt(pi)", "type": "calculus" }
+  ],
+  "context": "Gaussian integral"
+}
+
 For GenericContent:
 {
   "extractedText": "Any visible text from the image",

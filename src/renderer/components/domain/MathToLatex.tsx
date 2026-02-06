@@ -12,17 +12,25 @@ interface MathEquation {
 }
 
 export interface MathToLatexProps {
-  equations: MathEquation[];
+  equations: (MathEquation | string)[];
   context?: string;
+  plainText?: string;
   onAction?: (actionId: string, payload?: unknown) => void;
+}
+
+/** Normalize an equation entry that may be a plain string or an object. */
+function normalizeEquation(eq: MathEquation | string): MathEquation {
+  if (typeof eq === 'string') return { latex: eq };
+  return eq;
 }
 
 export function MathToLatex({
   equations: initialEquations,
   context: initialContext,
+  plainText: initialPlainText,
   onAction,
 }: MathToLatexProps) {
-  const [equations = initialEquations] = useTamboComponentState<MathEquation[]>(
+  const [rawEquations = initialEquations] = useTamboComponentState<(MathEquation | string)[]>(
     'equations',
     initialEquations,
     initialEquations,
@@ -33,9 +41,14 @@ export function MathToLatex({
     initialContext || '',
   );
 
+  const equations = useMemo(
+    () => (rawEquations || []).map(normalizeEquation),
+    [rawEquations],
+  );
+
   const combinedLatex = useMemo(
-    () => equations.map(eq => eq.latex).filter(Boolean).join('\n\n'),
-    [equations],
+    () => equations.map(eq => eq.latex).filter(Boolean).join('\n\n') || initialPlainText || '',
+    [equations, initialPlainText],
   );
 
   const [latex, setLatex] = useState(combinedLatex);
