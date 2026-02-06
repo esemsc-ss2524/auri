@@ -79,6 +79,9 @@ export function MathToLatex({
   const lastEquationKeyRef = useRef<string | null>(null);
   const lastAppliedSeedLatexRef = useRef<string | null>(null);
 
+  const latexValue = typeof latex === 'string' ? latex : '';
+  const displayLatex = userEditedLatexRef.current ? latexValue : latexValue || seedLatex;
+
   useEffect(() => {
     // Sync LaTeX textarea with newly extracted equations while preserving user edits:
     // - When `equationKey` changes, treat it as a new equation: reset `userEditedLatexRef`
@@ -100,9 +103,9 @@ export function MathToLatex({
 
     if (userEditedLatexRef.current) return;
 
-    const latexMatchesLastAppliedSeed = latex === lastAppliedSeedLatexRef.current;
+    const latexMatchesLastAppliedSeed = latexValue === lastAppliedSeedLatexRef.current;
     if (!seedLatex) {
-      const shouldClear = Boolean(latex) && latexMatchesLastAppliedSeed;
+      const shouldClear = Boolean(latexValue) && latexMatchesLastAppliedSeed;
       if (shouldClear) {
         lastAppliedSeedLatexRef.current = '';
         setLatex('');
@@ -110,20 +113,19 @@ export function MathToLatex({
       return;
     }
 
-    const latexIsEmpty = !latex.trim();
-    const seedLatexDiffersFromLatex = seedLatex !== latex;
+    const latexIsEmpty = !latexValue.trim();
+    const seedLatexDiffersFromLatex = seedLatex !== latexValue;
     const shouldApplySeed = latexIsEmpty || (latexMatchesLastAppliedSeed && seedLatexDiffersFromLatex);
 
     if (shouldApplySeed) {
       lastAppliedSeedLatexRef.current = seedLatex;
       setLatex(seedLatex);
     }
-  }, [equationKey, latex, seedLatex, setLatex]);
+  }, [equationKey, latexValue, seedLatex, setLatex]);
 
   const handleLatexChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
-    const value = e.target.value;
-    userEditedLatexRef.current = value.trim().length > 0;
-    setLatex(value);
+    userEditedLatexRef.current = true;
+    setLatex(e.target.value);
   };
 
   const actions: Action[] = [
@@ -133,14 +135,14 @@ export function MathToLatex({
   ];
 
   const payloads = useMemo(() => {
-    const normalizedLatex = latex.trim();
+    const normalizedLatex = displayLatex.trim();
     const copyText = normalizedLatex ? normalizedLatex : JSON.stringify(equations, null, 2);
     const searchText = normalizedLatex || first?.plainText || '';
     return {
       copy: { text: copyText },
       search: { text: searchText },
     };
-  }, [equations, first?.plainText, latex]);
+  }, [displayLatex, equations, first?.plainText]);
 
   const handleAction = (actionId: string) => {
     const payload = actionId === 'copy'
@@ -176,7 +178,7 @@ export function MathToLatex({
         <div className="math-latex-editor">
           <label>LaTeX</label>
           <textarea
-            value={latex}
+            value={displayLatex}
             onChange={handleLatexChange}
             placeholder="\\int_0^1 x^2 dx"
           />
