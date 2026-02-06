@@ -121,7 +121,7 @@ export function MathToLatex({
       lastAppliedSeedLatexRef.current = seedLatex;
       setLatex(seedLatex);
     }
-  }, [equationKey, latexValue, seedLatex, setLatex]);
+  }, [equationKey, latex, seedLatex, setLatex]);
 
   const handleLatexChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     userEditedLatexRef.current = true;
