@@ -38,11 +38,7 @@ export function MathToLatex({
   difficulty: initialDifficulty,
   onAction,
 }: MathToLatexProps) {
-  const [equations = initialEquations] = useTamboComponentState<MathEquation[]>(
-    'equations',
-    initialEquations,
-    initialEquations,
-  );
+  const equations = initialEquations;
   const [context = initialContext || ''] = useTamboComponentState<string>(
     'context',
     initialContext || '',
@@ -54,20 +50,9 @@ export function MathToLatex({
     initialDifficulty || 'undergraduate',
   );
 
-  const currentEquation = equations[0];
-  const initialEquation = initialEquations[0];
-  const activeEquation = currentEquation ?? initialEquation;
-  const first = activeEquation;
-  const currentLatex = (currentEquation?.latex ?? '').trim();
-  const initialLatex = (initialEquation?.latex ?? '').trim();
-  const shouldFallbackToInitialLatex =
-    !currentEquation ||
-    (!currentLatex &&
-      !!initialLatex &&
-      !!currentEquation?.plainText?.trim() &&
-      currentEquation.plainText.trim() === initialEquation?.plainText?.trim());
-  const seedLatex = currentLatex || (shouldFallbackToInitialLatex ? initialLatex : '');
-  const equationKey = buildEquationKey(activeEquation);
+  const first = equations[0];
+  const seedLatex = (first?.latex ?? '').trim();
+  const equationKey = buildEquationKey(first);
 
   const [latex = seedLatex, setLatex] = useTamboComponentState<string>(
     'latex',
@@ -91,21 +76,25 @@ export function MathToLatex({
     if (isNewEquation) {
       lastEquationKeyRef.current = equationKey;
       userEditedLatexRef.current = false;
-      lastAppliedSeedLatexRef.current = null;
 
-      if (!seedLatex) {
-        setLatex('');
-        return;
-      }
+      lastAppliedSeedLatexRef.current = seedLatex;
+      setLatex(seedLatex);
+      return;
     }
 
     if (userEditedLatexRef.current) return;
-    if (!seedLatex) return;
-    if (seedLatex === lastAppliedSeedLatexRef.current) return;
-
-    lastAppliedSeedLatexRef.current = seedLatex;
-    setLatex(seedLatex);
-  }, [equationKey, seedLatex, setLatex]);
+    if (!seedLatex) {
+      if (latex && latex === lastAppliedSeedLatexRef.current) {
+        lastAppliedSeedLatexRef.current = '';
+        setLatex('');
+      }
+      return;
+    }
+    if (!latex.trim() || (latex === lastAppliedSeedLatexRef.current && seedLatex !== latex)) {
+      lastAppliedSeedLatexRef.current = seedLatex;
+      setLatex(seedLatex);
+    }
+  }, [equationKey, latex, seedLatex, setLatex]);
 
   const handleLatexChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value;
