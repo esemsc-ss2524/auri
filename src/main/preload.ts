@@ -55,6 +55,11 @@ const auriAPI: AuriAPI = {
       ipcRenderer.send('window:resize', { width, height });
     },
 
+    // Auto resize current window (main clamps + pins)
+    autoResize: (width: number, height: number) => {
+      ipcRenderer.send('window:autoResize', { width, height });
+    },
+
     // Get info about current window
     getInfo: (): Promise<WindowInfo | null> => {
       return ipcRenderer.invoke('window:getInfo');

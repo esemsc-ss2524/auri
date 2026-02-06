@@ -128,7 +128,21 @@ export interface WindowInfo {
 export interface WindowAPI {
   spawn: (type: WindowType, data?: unknown) => Promise<IPCResponse<{ windowId: number }>>;
   close: (windowId?: number) => void;
+  /**
+   * Low-level resize that sets the window size directly.
+   * Prefer `autoResize` for layout-driven changes.
+   * Does not clamp to the display work area.
+   */
   resize: (width: number, height: number) => void;
+  /**
+   * Resize the current window while keeping it within the active display work area.
+   * Intended for renderer-driven "auto" resizing.
+   * Prefer this over `resize` for layout-driven changes.
+   *
+   * The main process may clamp the requested size to reasonable minimums and the
+   * available work area, and may adjust the window position to keep it reachable.
+   */
+  autoResize: (width: number, height: number) => void;
   getInfo: () => Promise<WindowInfo | null>;
   /**
    * Fire-and-forget signal to the main process that this window has mounted and is ready

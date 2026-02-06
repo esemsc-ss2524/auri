@@ -4,6 +4,18 @@ import path from 'path';
 // Determine if we're in development mode
 const isDev = process.env.NODE_ENV === 'development' || !require('electron').app.isPackaged;
 
+// Shared minimum window size for managed windows.
+const MIN_WINDOW_WIDTH = 280;
+const MIN_WINDOW_HEIGHT = 200;
+
+const isFiniteNumber = (value: unknown): value is number => {
+  return typeof value === 'number' && Number.isFinite(value);
+};
+
+const clamp = (value: number, min: number, max: number): number => {
+  return Math.min(Math.max(value, min), max);
+};
+
 // Window types supported by Auri
 export type WindowType = 'overlay' | 'chat' | 'map' | 'ui' | 'debug';
 
@@ -54,6 +66,73 @@ export class WindowManager {
   private preloadPath: string;
   private sharedState: SharedState = {};
   private overlayInitPending: Set<number> = new Set();
+
+  private clampPinnedResizeBounds(
+    currentBounds: Electron.Rectangle,
+    targetSize: { width: number; height: number },
+    workArea: Electron.Rectangle
+  ): Electron.Rectangle {
+    // Pins the window's current top-left corner and clamps the size.
+    // If the window has been moved off-screen, we first clamp the anchor back into the
+    // display work area so subsequent resizes keep the window reachable.
+    if (workArea.width <= 0 || workArea.height <= 0) {
+      return currentBounds;
+    }
+    const maxAnchorX = workArea.x + Math.max(0, workArea.width - MIN_WINDOW_WIDTH);
+    const maxAnchorY = workArea.y + Math.max(0, workArea.height - MIN_WINDOW_HEIGHT);
+
+    const anchorX = clamp(currentBounds.x, workArea.x, maxAnchorX);
+    const anchorY = clamp(currentBounds.y, workArea.y, maxAnchorY);
+
+    const maxWidthFromAnchor = Math.max(1, workArea.x + workArea.width - anchorX);
+    const maxHeightFromAnchor = Math.max(1, workArea.y + workArea.height - anchorY);
+
+    // If the work area is smaller than our preferred minimum, shrink the minimum so we
+    // still fit on-screen.
+    const minWidth = Math.min(MIN_WINDOW_WIDTH, maxWidthFromAnchor);
+    const minHeight = Math.min(MIN_WINDOW_HEIGHT, maxHeightFromAnchor);
+
+    const width = clamp(Math.round(targetSize.width), minWidth, maxWidthFromAnchor);
+    const height = clamp(Math.round(targetSize.height), minHeight, maxHeightFromAnchor);
+
+    return {
+      x: anchorX,
+      y: anchorY,
+      width,
+      height,
+    };
+  }
+
+  private resizePinnedToWorkArea(browserWindow: BrowserWindow, width: number, height: number): void {
+    const currentBounds = browserWindow.getBounds();
+    // Electron chooses a display based on intersection with the current bounds.
+    const display = screen.getDisplayMatching(currentBounds);
+    const nextBounds = this.clampPinnedResizeBounds(currentBounds, { width, height }, display.workArea);
+
+    if (
+      nextBounds.x === currentBounds.x
+      && nextBounds.y === currentBounds.y
+      && nextBounds.width === currentBounds.width
+      && nextBounds.height === currentBounds.height
+    ) {
+      return;
+    }
+
+    browserWindow.setBounds(nextBounds);
+  }
+
+  private parseResizeInput(input: unknown): { width: number; height: number } | null {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+
+    const { width, height } = input as { width?: unknown; height?: unknown };
+    if (!isFiniteNumber(width) || !isFiniteNumber(height)) return null;
+
+    const roundedWidth = Math.round(width);
+    const roundedHeight = Math.round(height);
+    if (roundedWidth <= 0 || roundedHeight <= 0) return null;
+
+    return { width: roundedWidth, height: roundedHeight };
+  }
 
   constructor(preloadPath: string, options: WindowManagerOptions = {}) {
     this.preloadPath = preloadPath;
@@ -138,11 +217,24 @@ export class WindowManager {
     });
 
     // Resize window
-    ipcMain.on('window:resize', (event, { width, height }: { width: number; height: number }) => {
+    ipcMain.on('window:resize', (event, input: unknown) => {
       const window = BrowserWindow.fromWebContents(event.sender);
-      if (window && !window.isDestroyed()) {
-        window.setSize(width, height);
-      }
+      if (!window || window.isDestroyed()) return;
+
+      const parsed = this.parseResizeInput(input);
+      if (!parsed) return;
+
+      window.setSize(parsed.width, parsed.height);
+    });
+
+    ipcMain.on('window:autoResize', (event, input: unknown) => {
+      const window = BrowserWindow.fromWebContents(event.sender);
+      if (!window || window.isDestroyed()) return;
+
+      const parsed = this.parseResizeInput(input);
+      if (!parsed) return;
+
+      this.resizePinnedToWorkArea(window, parsed.width, parsed.height);
     });
   }
 

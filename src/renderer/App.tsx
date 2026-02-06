@@ -23,6 +23,7 @@ import { EmptyState, KeyboardShortcuts } from './components/shared';
 import { MapWindow } from './windows/MapWindow';
 import { UIWindow } from './windows/UIWindow';
 import { useSharedState } from './contexts/SharedStateContext';
+import { useChatDrivenWindowResize } from './hooks/useChatDrivenWindowResize';
 import {
   buildDefaultNextStepActionPayload,
   sanitizeNextStepPayload,
@@ -401,6 +402,18 @@ function OverlayApp() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   const { state: sharedState, windowContext } = useSharedState();
+
+  const windowId = windowContext.windowInfo?.id;
+  const activeWindowId = sharedState.activeWindowId;
+  const isFocused = typeof document !== 'undefined' && document.hasFocus();
+  const isActive = isFocused || !activeWindowId || !windowId || activeWindowId === windowId;
+  const canShowChat = TAMBO_ENABLED && status === 'ready';
+  const isChatVisible = canShowChat && Boolean(analysis) && isActive;
+
+  useChatDrivenWindowResize({
+    enabled: canShowChat,
+    isChatVisible,
+  });
 
   useEffect(() => {
     console.log('App mounted, checking for auriAPI...');
@@ -1095,11 +1108,6 @@ function OverlayApp() {
   // Render with Tambo when API key is available
   // Layout: Horizontal - component on left, chat on right
   if (TAMBO_ENABLED) {
-    const windowId = windowContext.windowInfo?.id;
-    const activeWindowId = sharedState.activeWindowId;
-    const isFocused = typeof document !== 'undefined' && document.hasFocus();
-    const isActive = isFocused || !activeWindowId || !windowId || activeWindowId === windowId;
-
     return (
       <TamboProvider
         apiKey={TAMBO_API_KEY}

@@ -6,6 +6,7 @@ import type { UIWindowData } from '../../shared/types';
 import { tamboComponents } from '../tambo/registry';
 import { KeyboardShortcuts } from '../components/shared';
 import { useSharedState } from '../contexts/SharedStateContext';
+import { useChatDrivenWindowResize } from '../hooks/useChatDrivenWindowResize';
 
 // Tambo API key from environment (injected via preload or vite env)
 const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_TAMBO_API_KEY || '';
@@ -86,6 +87,8 @@ function TaskWorkspace({
   instruction: string;
   isChatVisible: boolean;
 }) {
+  useChatDrivenWindowResize({ enabled: TAMBO_ENABLED, isChatVisible });
+
   const { thread, sendThreadMessage, streaming } = useTamboThread();
   const bootstrappedRef = useRef(false);
   const firstSendThreadMessageRef = useRef<typeof sendThreadMessage | null>(null);
