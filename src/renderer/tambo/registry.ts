@@ -120,7 +120,6 @@ export const mathSchema = z.object({
     type: z.enum(['algebra', 'calculus', 'geometry', 'statistics', 'physics']).optional(),
   })).describe('One or more extracted equations'),
   context: z.string().optional(),
-  difficulty: z.enum(['elementary', 'high-school', 'undergraduate', 'graduate']).optional(),
 });
 
 export const recipeSchema = z.object({
@@ -372,7 +371,6 @@ export const InteractableMath = withInteractable(MathToLatex, {
   stateSchema: z.object({
     latex: z.string(),
     context: z.string(),
-    difficulty: z.string(),
   }),
 });
 
