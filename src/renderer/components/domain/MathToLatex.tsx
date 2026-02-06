@@ -92,20 +92,29 @@ export function MathToLatex({
       lastEquationKeyRef.current = equationKey;
       userEditedLatexRef.current = false;
 
-      lastAppliedSeedLatexRef.current = seedLatex;
-      setLatex(seedLatex);
+      const nextLatex = seedLatex || '';
+      lastAppliedSeedLatexRef.current = nextLatex;
+      setLatex(nextLatex);
       return;
     }
 
     if (userEditedLatexRef.current) return;
+
+    const latexMatchesLastAppliedSeed = latex === lastAppliedSeedLatexRef.current;
     if (!seedLatex) {
-      if (latex && latex === lastAppliedSeedLatexRef.current) {
+      const shouldClear = Boolean(latex) && latexMatchesLastAppliedSeed;
+      if (shouldClear) {
         lastAppliedSeedLatexRef.current = '';
         setLatex('');
       }
       return;
     }
-    if (!latex.trim() || (latex === lastAppliedSeedLatexRef.current && seedLatex !== latex)) {
+
+    const latexIsEmpty = !latex.trim();
+    const seedLatexDiffersFromLatex = seedLatex !== latex;
+    const shouldApplySeed = latexIsEmpty || (latexMatchesLastAppliedSeed && seedLatexDiffersFromLatex);
+
+    if (shouldApplySeed) {
       lastAppliedSeedLatexRef.current = seedLatex;
       setLatex(seedLatex);
     }
