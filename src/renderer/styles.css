@@ -721,7 +721,7 @@ kbd {
 }
 
 .flashcard-item {
-  background: white;
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   padding: 10px;
@@ -1047,7 +1047,7 @@ kbd {
 }
 
 .editable-field.editing {
-  background: white;
+  background: var(--color-bg);
   box-shadow: 0 0 0 2px var(--color-primary);
 }
 
@@ -1292,7 +1292,7 @@ kbd {
   border-radius: var(--radius-sm);
   font-size: 13px;
   font-family: inherit;
-  background: white;
+  background: var(--color-bg);
   color: var(--color-text);
   cursor: pointer;
   outline: none;
@@ -1347,7 +1347,7 @@ kbd {
 }
 
 .flashcard {
-  background: white;
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 16px;
@@ -1440,7 +1440,7 @@ kbd {
   padding: 6px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--color-bg);
   font-size: 12px;
   font-family: inherit;
   color: var(--color-text-secondary);
@@ -1588,7 +1588,7 @@ kbd {
 
 /* Rendered Component in Chat */
 .rendered-component {
-  background: white;
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -1646,7 +1646,7 @@ kbd {
   border-radius: var(--radius-md);
   font-size: 13px;
   font-family: inherit;
-  background: white;
+  background: var(--color-bg);
   color: var(--color-text);
   outline: none;
   transition: border-color 0.15s ease;
@@ -1724,7 +1724,7 @@ kbd {
 }
 
 .quick-action-btn.secondary {
-  background: white;
+  background: var(--color-bg);
   color: var(--color-text);
   border: 1px solid var(--color-border);
 }
@@ -1928,7 +1928,7 @@ kbd {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   font-size: 12px;
-  background: white;
+  background: var(--color-bg);
   color: var(--color-text);
 }
 

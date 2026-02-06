@@ -41,7 +41,9 @@ const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_
 
 // Check if Tambo is configured
 const TAMBO_ENABLED = Boolean(TAMBO_API_KEY);
-console.log('Tambo enabled:', TAMBO_ENABLED);
+if (import.meta.env.DEV) {
+  console.log('Tambo enabled:', TAMBO_ENABLED);
+}
 
 const EMPTY_CONTEXT_HELPERS: ContextHelpers = {};
 
@@ -424,6 +426,7 @@ function OverlayApp() {
         setAnalysis(null);
         setActionMessage(null);
         setExecutingActionId(null);
+        setAnnouncement('Analyzing screenshot');
 
         try {
           // Call the AI model for initial analysis
@@ -885,16 +888,22 @@ function OverlayApp() {
       ? sharedState.analysisHistory
       : [];
 
+    const analysisContextValue = JSON.stringify({
+      type: analysis.classification.type,
+      confidence: analysis.classification.confidence,
+      component: analysis.component,
+      extractedData: analysis.props,
+      message: analysis.message,
+    });
+
     return {
       analysis: () => ({
         key: 'analysis',
-        value: JSON.stringify({
-          type: analysis.classification.type,
-          confidence: analysis.classification.confidence,
-          component: analysis.component,
-          extractedData: analysis.props,
-          message: analysis.message,
-        }),
+        value: analysisContextValue,
+      }),
+      geminiAnalysis: () => ({
+        key: 'geminiAnalysis',
+        value: analysisContextValue,
       }),
       analysisHistory: () => ({
         key: 'analysisHistory',
@@ -915,11 +924,15 @@ function OverlayApp() {
     if (status !== 'analyzing') return;
     setAnalysisMessageIndex(0);
 
-    const intervalId = window.setInterval(() => {
-      setAnalysisMessageIndex((i) => (i + 1) % ANALYSIS_STATUS_MESSAGES.length);
-    }, 800);
+    const timeouts = [
+      window.setTimeout(() => setAnalysisMessageIndex(1), 1500),
+      window.setTimeout(() => setAnalysisMessageIndex(2), 3000),
+      window.setTimeout(() => setAnalysisMessageIndex(3), 4500),
+    ];
 
-    return () => window.clearInterval(intervalId);
+    return () => {
+      timeouts.forEach((timeoutId) => window.clearTimeout(timeoutId));
+    };
   }, [status]);
 
   useEffect(() => {
@@ -1068,7 +1081,7 @@ function OverlayApp() {
               icon={Camera}
               title="No results"
               description="We couldn't extract anything from this screenshot. Try capturing a clearer image."
-              action={{ label: 'Close', onClick: handleClose }}
+              action={{ label: 'Close', onClick: handleClose, variant: 'secondary' }}
             />
           )}
 
@@ -1077,7 +1090,7 @@ function OverlayApp() {
               icon={AlertTriangle}
               title={friendlyError.title}
               description={friendlyError.description}
-              action={{ label: 'Close', onClick: handleClose }}
+              action={{ label: 'Close', onClick: handleClose, variant: 'secondary' }}
             />
           )}
         </main>
