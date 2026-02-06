@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, type ChangeEvent } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
 import { ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
@@ -9,6 +9,20 @@ interface MathEquation {
   plainText?: string;
   variables?: string[];
   type?: 'algebra' | 'calculus' | 'geometry' | 'statistics' | 'physics';
+}
+
+function buildEquationKey(equation: MathEquation | undefined): string {
+  if (!equation) {
+    return '';
+  }
+
+  const latex = equation.latex?.trim();
+  if (latex) {
+    return `latex:${latex}`;
+  }
+
+  const plainText = equation.plainText?.trim();
+  return plainText ? `plain:${plainText}` : '';
 }
 
 export interface MathToLatexProps {
@@ -40,12 +54,64 @@ export function MathToLatex({
     initialDifficulty || 'undergraduate',
   );
 
-  const first = equations[0];
-  const [latex = first?.latex || '', setLatex] = useTamboComponentState<string>(
+  const currentEquation = equations[0];
+  const initialEquation = initialEquations[0];
+  const activeEquation = currentEquation ?? initialEquation;
+  const first = activeEquation;
+  const currentLatex = (currentEquation?.latex ?? '').trim();
+  const initialLatex = (initialEquation?.latex ?? '').trim();
+  const shouldFallbackToInitialLatex =
+    !currentEquation ||
+    (!currentLatex &&
+      !!initialLatex &&
+      !!currentEquation?.plainText?.trim() &&
+      currentEquation.plainText.trim() === initialEquation?.plainText?.trim());
+  const seedLatex = currentLatex || (shouldFallbackToInitialLatex ? initialLatex : '');
+  const equationKey = buildEquationKey(activeEquation);
+
+  const [latex = seedLatex, setLatex] = useTamboComponentState<string>(
     'latex',
-    first?.latex || '',
-    first?.latex || '',
+    seedLatex,
+    seedLatex,
   );
+
+  const userEditedLatexRef = useRef(false);
+  const lastEquationKeyRef = useRef<string | null>(null);
+  const lastAppliedSeedLatexRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    // Sync LaTeX textarea with newly extracted equations while preserving user edits:
+    // - When `equationKey` changes, treat it as a new equation: reset `userEditedLatexRef`
+    //   and allow `seedLatex` to overwrite the current value.
+    // - Once the user edits the textarea, stop applying future `seedLatex` updates for
+    //   this equation (until `equationKey` changes again).
+    // - Avoid re-applying the same `seedLatex` multiple times via `lastAppliedSeedLatexRef`.
+    const isNewEquation = equationKey !== lastEquationKeyRef.current;
+
+    if (isNewEquation) {
+      lastEquationKeyRef.current = equationKey;
+      userEditedLatexRef.current = false;
+      lastAppliedSeedLatexRef.current = null;
+
+      if (!seedLatex) {
+        setLatex('');
+        return;
+      }
+    }
+
+    if (userEditedLatexRef.current) return;
+    if (!seedLatex) return;
+    if (seedLatex === lastAppliedSeedLatexRef.current) return;
+
+    lastAppliedSeedLatexRef.current = seedLatex;
+    setLatex(seedLatex);
+  }, [equationKey, seedLatex, setLatex]);
+
+  const handleLatexChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    const value = e.target.value;
+    userEditedLatexRef.current = value.trim().length > 0;
+    setLatex(value);
+  };
 
   const actions: Action[] = [
     { id: 'copy', label: 'Copy LaTeX', type: 'primary' },
@@ -54,8 +120,9 @@ export function MathToLatex({
   ];
 
   const payloads = useMemo(() => {
-    const copyText = latex.trim() ? latex.trim() : JSON.stringify(equations, null, 2);
-    const searchText = latex.trim() || first?.plainText || '';
+    const normalizedLatex = latex.trim();
+    const copyText = normalizedLatex ? normalizedLatex : JSON.stringify(equations, null, 2);
+    const searchText = normalizedLatex || first?.plainText || '';
     return {
       copy: { text: copyText },
       search: { text: searchText },
@@ -97,7 +164,7 @@ export function MathToLatex({
           <label>LaTeX</label>
           <textarea
             value={latex}
-            onChange={(e) => setLatex(e.target.value)}
+            onChange={handleLatexChange}
             placeholder="\\int_0^1 x^2 dx"
           />
         </div>
