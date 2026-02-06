@@ -157,7 +157,6 @@ function InteractableContent({
       : 'other';
   };
 
-
   const asAvailability = (value: unknown) => {
     return value === 'in-stock' || value === 'out-of-stock' || value === 'limited'
       ? value
