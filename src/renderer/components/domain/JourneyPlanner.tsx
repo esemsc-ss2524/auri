@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActionBar, MapEmbed } from '../shared';
+import { Navigation } from 'lucide-react';
+import { ActionBar, ComponentHeader, MapEmbed } from '../shared';
 import type { Action, LatLng, RouteMode, RouteResult } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -149,7 +150,7 @@ export function JourneyPlanner({
   const error = capabilityError || routeError || originError || destinationError;
 
   useEffect(() => {
-    if (!mapsAvailable) setCapabilityError('Maps integration is unavailable in this environment.');
+    if (!mapsAvailable) setCapabilityError('Maps is currently unavailable.');
     else setCapabilityError(null);
   }, [mapsAvailable]);
 
@@ -338,7 +339,7 @@ export function JourneyPlanner({
 
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
-      setOriginError('Geolocation is not available');
+      setOriginError('Current location is unavailable.');
       return;
     }
 
@@ -347,7 +348,7 @@ export function JourneyPlanner({
         setOrigin(`${pos.coords.latitude},${pos.coords.longitude}`);
       },
       (err) => {
-        setOriginError(err.message || 'Failed to get current location');
+        setOriginError(err.message || 'Could not get your current location.');
       },
       { enableHighAccuracy: false, timeout: 8000 }
     );
@@ -415,12 +416,11 @@ export function JourneyPlanner({
 
   return (
     <div className="domain-component journey-planner">
-      <header className="component-header">
-        <div className="type-info">
-          <h2>Journey Planner</h2>
-          <span className="hint">To: {destinationInput}</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={Navigation}
+        title="Journey Planner"
+        subtitle={`To: ${destinationInput}`}
+      />
 
       <div className="component-body">
         <div className="journey-map">
@@ -458,7 +458,7 @@ export function JourneyPlanner({
               onClick={handleUseCurrentLocation}
               disabled={!mapsAvailable || !geolocationAvailable}
             >
-              Current
+              Use Current Location
             </button>
           </div>
 

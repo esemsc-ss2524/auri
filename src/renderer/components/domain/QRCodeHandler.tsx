@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar, EditableField } from '../shared';
+import { QrCode } from 'lucide-react';
+import { ActionBar, ComponentHeader, EditableField } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -40,13 +41,13 @@ export function QRCodeHandler({
 
   const actions: Action[] = isUrlLike
     ? [
-        { id: 'url:open', label: 'Open link', type: 'primary' },
-        { id: 'scan:verify', label: 'Verify', type: 'secondary' },
-        { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+        { id: 'url:open', label: 'Open Link', type: 'primary' },
+        { id: 'scan:verify', label: 'Verify Link', type: 'secondary' },
+        { id: 'dismiss', label: 'Close', type: 'secondary' },
       ]
     : [
-        { id: 'copy', label: 'Copy', type: 'primary' },
-        { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+        { id: 'copy', label: 'Copy Text', type: 'primary' },
+        { id: 'dismiss', label: 'Close', type: 'secondary' },
       ];
 
   const payloads = useMemo(() => {
@@ -81,13 +82,11 @@ export function QRCodeHandler({
 
   return (
     <div className="domain-component qr-code-handler">
-      <header className="component-header">
-        <span className="type-icon">Q</span>
-        <div className="type-info">
-          <h2>QR code</h2>
-          <span className="hint">Verify before opening if unsure</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={QrCode}
+        title="QR Code"
+        subtitle="Verify before opening if unsure"
+      />
 
       <div className="component-body">
         <div className="field-grid">

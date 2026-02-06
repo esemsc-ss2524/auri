@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { EditableField, ActionBar } from '../shared';
+import { CheckCircle2, Circle, ListChecks, Plus, X } from 'lucide-react';
+import { EditableField, ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -36,7 +37,7 @@ export function ChecklistToTasks({
 
   const actions: Action[] = [
     { id: 'tasks:create', label: 'Create Tasks', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const handleToggleItem = (index: number) => {
@@ -95,13 +96,11 @@ export function ChecklistToTasks({
 
   return (
     <div className="domain-component checklist-to-tasks">
-      <header className="component-header">
-        <span className="type-icon">✅</span>
-        <div className="type-info">
-          <h2>Checklist Detected</h2>
-          <span className="hint">{completedCount}/{items.length} completed</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={ListChecks}
+        title="Checklist"
+        subtitle={`${completedCount}/${items.length} completed`}
+      />
 
       <div className="component-body">
         <EditableField
@@ -129,7 +128,7 @@ export function ChecklistToTasks({
                 onClick={() => handleToggleItem(index)}
                 aria-label={item.completed ? 'Mark incomplete' : 'Mark complete'}
               >
-                {item.completed ? '✓' : '○'}
+                {item.completed ? <CheckCircle2 size={18} aria-hidden="true" /> : <Circle size={18} aria-hidden="true" />}
               </button>
               <input
                 type="text"
@@ -142,7 +141,7 @@ export function ChecklistToTasks({
                 onClick={() => handleDeleteItem(index)}
                 aria-label="Delete task"
               >
-                ×
+                <X size={16} aria-hidden="true" />
               </button>
             </li>
           ))}
@@ -161,8 +160,9 @@ export function ChecklistToTasks({
             className="add-item-btn"
             onClick={handleAddItem}
             disabled={!newItemText.trim()}
+            aria-label="Add item"
           >
-            +
+            <Plus size={16} aria-hidden="true" />
           </button>
         </div>
       </div>

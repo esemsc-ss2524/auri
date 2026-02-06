@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar, EditableField } from '../shared';
+import { ShoppingBag } from 'lucide-react';
+import { ActionBar, ComponentHeader, EditableField } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -71,8 +72,8 @@ export function ProductToWishlist({
 
   const actions: Action[] = [
     { id: 'wishlist:add', label: 'Add to Wishlist', type: 'primary' },
-    { id: 'search', label: 'Search', type: 'secondary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'search', label: 'Search Online', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const payloads = useMemo(() => {
@@ -119,13 +120,11 @@ export function ProductToWishlist({
 
   return (
     <div className="domain-component product-to-wishlist">
-      <header className="component-header">
-        <span className="type-icon">P</span>
-        <div className="type-info">
-          <h2>Product</h2>
-          <span className="hint">Save it to your wishlist</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={ShoppingBag}
+        title="Product"
+        subtitle="Save it to your wishlist"
+      />
 
       <div className="component-body">
         <EditableField

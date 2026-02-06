@@ -19,6 +19,7 @@ import {
   InteractableHandwriting,
 } from './tambo/registry';
 import { TamboRenderer } from './components/TamboRenderer';
+import { EmptyState, KeyboardShortcuts } from './components/shared';
 import { MapWindow } from './windows/MapWindow';
 import { UIWindow } from './windows/UIWindow';
 import { useSharedState } from './contexts/SharedStateContext';
@@ -26,15 +27,32 @@ import {
   buildDefaultNextStepActionPayload,
   sanitizeNextStepPayload,
 } from '../shared/nextStepPayload';
+import {
+  ArrowRight,
+  AlertTriangle,
+  Camera,
+  CheckCircle2,
+  Sparkles,
+  X,
+} from 'lucide-react';
 
 // Tambo API key from environment (injected via preload or vite env)
 const TAMBO_API_KEY = (window as any).__TAMBO_API_KEY__ || import.meta.env.VITE_TAMBO_API_KEY || '';
 
 // Check if Tambo is configured
 const TAMBO_ENABLED = Boolean(TAMBO_API_KEY);
-console.log('Tambo enabled:', TAMBO_ENABLED);
+if (import.meta.env.DEV) {
+  console.log('Tambo enabled:', TAMBO_ENABLED);
+}
 
 const EMPTY_CONTEXT_HELPERS: ContextHelpers = {};
+
+const ANALYSIS_STATUS_MESSAGES = [
+  'Analyzing screenshot…',
+  'Detecting content type…',
+  'Extracting details…',
+  'Almost done…',
+];
 
 /**
  * Minimized chat input for refinements
@@ -127,7 +145,7 @@ function RefinementChat({
           disabled={isPending}
         />
         <button type="submit" disabled={!value.trim() || isPending}>
-          {isPending ? '...' : '→'}
+          {isPending ? '...' : <ArrowRight size={14} aria-hidden="true" />}
         </button>
       </form>
     </div>
@@ -398,9 +416,11 @@ function OverlayApp() {
         setError(null);
         setAnalysis(null);
         setActionMessage(null);
+        setExecutingActionId(null);
+        setAnnouncement('Analyzing screenshot');
 
         try {
-          // Call Gemini for initial analysis
+          // Call the AI model for initial analysis
           const result = await window.auriAPI.analyzeScreenshot(data.path);
 
           if (result.success && result.data) {
@@ -478,6 +498,7 @@ function OverlayApp() {
 
     setStatus('executing');
     setActionMessage(null);
+    setExecutingActionId(actionId);
 
     try {
       const screenshotPath = screenshot?.path;
@@ -492,6 +513,7 @@ function OverlayApp() {
 
       if (result.success) {
         setStatus('success');
+        setExecutingActionId(null);
         const message = result.message || (result.data as { message?: string })?.message || 'Action completed!';
         setActionMessage(message);
 
@@ -502,11 +524,13 @@ function OverlayApp() {
       } else {
         setError(result.error || 'Action failed');
         setStatus('error');
+        setExecutingActionId(null);
       }
     } catch (err) {
       console.error('Action error:', err);
       setError(err instanceof Error ? err.message : 'Unknown error');
       setStatus('error');
+      setExecutingActionId(null);
     }
   };
 
@@ -847,7 +871,7 @@ function OverlayApp() {
     }
   };
 
-  // Create context helpers to pass Gemini analysis to Tambo
+  // Create context helpers to pass analysis to Tambo
   const contextHelpers = useMemo<ContextHelpers>(() => {
     if (!analysis) return EMPTY_CONTEXT_HELPERS;
 
@@ -855,16 +879,22 @@ function OverlayApp() {
       ? sharedState.analysisHistory
       : [];
 
+    const analysisContextValue = JSON.stringify({
+      type: analysis.classification.type,
+      confidence: analysis.classification.confidence,
+      component: analysis.component,
+      extractedData: analysis.props,
+      message: analysis.message,
+    });
+
     return {
+      analysis: () => ({
+        key: 'analysis',
+        value: analysisContextValue,
+      }),
       geminiAnalysis: () => ({
         key: 'geminiAnalysis',
-        value: JSON.stringify({
-          type: analysis.classification.type,
-          confidence: analysis.classification.confidence,
-          component: analysis.component,
-          extractedData: analysis.props,
-          message: analysis.message,
-        }),
+        value: analysisContextValue,
       }),
       analysisHistory: () => ({
         key: 'analysisHistory',
@@ -877,84 +907,186 @@ function OverlayApp() {
     };
   }, [analysis, sharedState.analysisHistory]);
 
-  // Get just the filename from the path
-  const getFilename = (filepath: string) => {
-    return filepath.split('/').pop() || filepath;
+  const [analysisMessageIndex, setAnalysisMessageIndex] = useState(0);
+  const [executingActionId, setExecutingActionId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+
+  useEffect(() => {
+    if (status !== 'analyzing') return;
+    setAnalysisMessageIndex(0);
+
+    const timeouts = [
+      window.setTimeout(() => setAnalysisMessageIndex(1), 1500),
+      window.setTimeout(() => setAnalysisMessageIndex(2), 3000),
+      window.setTimeout(() => setAnalysisMessageIndex(3), 4500),
+    ];
+
+    return () => {
+      timeouts.forEach((timeoutId) => window.clearTimeout(timeoutId));
+    };
+  }, [status]);
+
+  useEffect(() => {
+    if (status === 'loading') setAnnouncement('Waiting for screenshot');
+    if (status === 'analyzing') setAnnouncement('Analyzing screenshot');
+    if (status === 'executing') setAnnouncement('Performing action');
+    if (status === 'success') setAnnouncement('Action completed');
+    if (status === 'error') setAnnouncement('An error occurred');
+    if (status === 'ready') setAnnouncement('Analysis ready');
+  }, [status]);
+
+  const formatCaptureTime = (timestamp: number) => {
+    const date = new Date(timestamp);
+    return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  };
+
+  const getExecutingMessage = (actionId: string | null) => {
+    switch (actionId) {
+      case 'calendar:create':
+        return 'Creating calendar event…';
+      case 'tasks:create':
+        return 'Creating tasks…';
+      case 'expense:log':
+        return 'Logging expense…';
+      case 'flashcards:export':
+        return 'Exporting flashcards…';
+      case 'reading-list:add':
+        return 'Adding to reading list…';
+      case 'recipe-book:add':
+        return 'Saving recipe…';
+      case 'wishlist:add':
+        return 'Adding to wishlist…';
+      case 'bookmark:save':
+        return 'Saving bookmark…';
+      case 'url:open':
+      case 'url:expand':
+        return 'Opening link…';
+      case 'maps:open':
+        return 'Opening Maps…';
+      case 'scan:verify':
+        return 'Verifying link…';
+      case 'file:save':
+        return 'Saving file…';
+      case 'copy':
+        return 'Copying…';
+      case 'search':
+        return 'Searching…';
+      default:
+        return 'Working…';
+    }
+  };
+
+  const getFriendlyError = (raw: string | null) => {
+    const errorText = (raw || '').trim();
+
+    if (!errorText) {
+      return {
+        title: 'Unable to process screenshot',
+        description: 'Please try again with a clearer screenshot.',
+      };
+    }
+
+    if (/GEMINI_API_KEY|not configured|api key/i.test(errorText)) {
+      return {
+        title: 'AI service unavailable',
+        description: 'Please check your settings and try again.',
+      };
+    }
+
+    if (/rate|quota|too many/i.test(errorText)) {
+      return {
+        title: 'Too many requests',
+        description: 'Please wait a moment and try again.',
+      };
+    }
+
+    if (/network|fetch|connect|timeout/i.test(errorText)) {
+      return {
+        title: 'Connection issue',
+        description: 'Check your internet connection and try again.',
+      };
+    }
+
+    return {
+      title: 'Unable to analyze screenshot',
+      description: 'Please try again with a different screenshot.',
+    };
   };
 
   // Common header component
   const Header = () => (
     <header className="overlay-header">
       <div className="header-title">
-        <span className="logo">✨</span>
+        <Sparkles className="logo" aria-hidden="true" />
         <span className="title">Auri</span>
       </div>
-      <button className="close-button" onClick={handleClose} title="Close (Esc)">
-        ×
+      <button className="close-button" onClick={handleClose} aria-label="Close" title="Close (Esc)">
+        <X aria-hidden="true" />
       </button>
     </header>
   );
 
   // Render loading/error states
   if (status !== 'ready' || !analysis) {
+    const friendlyError = getFriendlyError(error);
+
     return (
       <div className="overlay-container">
+        <div className="sr-only" role="status" aria-live="polite">
+          {announcement}
+        </div>
         <Header />
         <main className="overlay-body">
           {status === 'loading' && (
             <div className="status-message">
               <div className="spinner" />
               <p>Waiting for screenshot...</p>
+              <span className="caption">Take a screenshot to get started</span>
             </div>
           )}
 
           {status === 'analyzing' && screenshot && (
             <div className="status-message">
               <div className="spinner" />
-              <p>Analyzing with Gemini...</p>
-              <span className="filename">{getFilename(screenshot.path)}</span>
+              <p>{ANALYSIS_STATUS_MESSAGES[analysisMessageIndex] || 'Analyzing screenshot…'}</p>
+              <span className="caption">Captured at {formatCaptureTime(screenshot.timestamp)}</span>
             </div>
           )}
 
           {status === 'executing' && (
             <div className="status-message">
               <div className="spinner" />
-              <p>Processing...</p>
+              <p>{getExecutingMessage(executingActionId)}</p>
             </div>
           )}
 
           {status === 'success' && (
             <div className="status-message success">
-              <span className="icon">✓</span>
+              <CheckCircle2 className="icon" aria-hidden="true" />
               <p>{actionMessage || 'Success!'}</p>
             </div>
           )}
 
           {status === 'ready' && !analysis && screenshot && (
-            <div className="status-message">
-              <span className="icon">📷</span>
-              <p>No analysis data</p>
-              <button className="btn btn-secondary" onClick={handleClose}>
-                Close
-              </button>
-            </div>
+            <EmptyState
+              icon={Camera}
+              title="No results"
+              description="We couldn't extract anything from this screenshot. Try capturing a clearer image."
+              action={{ label: 'Close', onClick: handleClose, variant: 'secondary' }}
+            />
           )}
 
           {status === 'error' && (
-            <div className="error-message">
-              <span className="icon">⚠️</span>
-              <p>{error || 'Something went wrong'}</p>
-              <div className="error-hint">
-                {error?.includes('API') ? 'Check GEMINI_API_KEY is set' : 'Try taking another screenshot'}
-              </div>
-              <button className="btn btn-secondary" onClick={handleClose}>
-                Close
-              </button>
-            </div>
+            <EmptyState
+              icon={AlertTriangle}
+              title={friendlyError.title}
+              description={friendlyError.description}
+              action={{ label: 'Close', onClick: handleClose, variant: 'secondary' }}
+            />
           )}
         </main>
         <footer className="overlay-footer">
-          <span className="hint">Press Esc to close</span>
+          <KeyboardShortcuts shortcuts={[{ keys: 'Esc', description: 'Close' }]} />
         </footer>
       </div>
     );
@@ -993,7 +1125,12 @@ function OverlayApp() {
           </div>
 
           <footer className="overlay-footer">
-            <span className="hint">Chat to refine • Esc to close</span>
+            <KeyboardShortcuts
+              shortcuts={[
+                { keys: 'Enter', description: 'Send' },
+                { keys: 'Esc', description: 'Close' },
+              ]}
+            />
           </footer>
         </div>
       </TamboProvider>
@@ -1012,7 +1149,7 @@ function OverlayApp() {
         />
       </main>
       <footer className="overlay-footer">
-        <span className="hint">Press Esc to close</span>
+        <KeyboardShortcuts shortcuts={[{ keys: 'Esc', description: 'Close' }]} />
       </footer>
     </div>
   );

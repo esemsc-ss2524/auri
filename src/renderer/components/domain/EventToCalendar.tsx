@@ -1,5 +1,6 @@
 import { useTamboComponentState } from '@tambo-ai/react';
-import { EditableField, ActionBar } from '../shared';
+import { Calendar } from 'lucide-react';
+import { EditableField, ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -35,7 +36,7 @@ export function EventToCalendar({
 
   const actions: Action[] = [
     { id: 'calendar:create', label: 'Add to Calendar', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const handleAction = (actionId: string) => {
@@ -58,13 +59,11 @@ export function EventToCalendar({
 
   return (
     <div className="domain-component event-to-calendar">
-      <header className="component-header">
-        <span className="type-icon">📅</span>
-        <div className="type-info">
-          <h2>Event Detected</h2>
-          <span className="hint">Click any field to edit</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={Calendar}
+        title="Event"
+        subtitle="Click any field to edit"
+      />
 
       <div className="component-body">
         <EditableField

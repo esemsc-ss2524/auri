@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar } from '../shared';
+import { Star } from 'lucide-react';
+import { ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from '../domain/auriActionFallback';
 
@@ -48,8 +49,8 @@ export function ReviewSummary({
   );
 
   const actions: Action[] = [
-    { id: 'copy', label: 'Copy', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'copy', label: 'Copy Summary', type: 'primary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const copyPayload = useMemo(() => ({
@@ -75,13 +76,11 @@ export function ReviewSummary({
 
   return (
     <div className="domain-component review-summary">
-      <header className="component-header">
-        <span className="type-icon">★</span>
-        <div className="type-info">
-          <h2>{title}</h2>
-          <span className="hint">Rating: {ratingLabel}</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={Star}
+        title={title}
+        subtitle={`Rating: ${ratingLabel}`}
+      />
 
       <div className="component-body">
         <div className="generic-content summary-section">

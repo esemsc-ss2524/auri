@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar } from '../shared';
+import { Calculator } from 'lucide-react';
+import { ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -59,8 +60,8 @@ export function MathToLatex({
 
   const actions: Action[] = [
     { id: 'copy', label: 'Copy LaTeX', type: 'primary' },
-    { id: 'search', label: 'Search', type: 'secondary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'search', label: 'Search Online', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const payloads = useMemo(() => {
@@ -94,13 +95,11 @@ export function MathToLatex({
 
   return (
     <div className="domain-component math-to-latex">
-      <header className="component-header">
-        <span className="type-icon">∑</span>
-        <div className="type-info">
-          <h2>Math</h2>
-          <span className="hint">Copy LaTeX or tweak it before exporting</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={Calculator}
+        title="Math"
+        subtitle="Copy LaTeX or tweak it before exporting"
+      />
 
       <div className="component-body">
         <div className="math-latex-editor">

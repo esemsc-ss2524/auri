@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar } from '../shared';
+import { CalendarDays } from 'lucide-react';
+import { ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from '../domain/auriActionFallback';
 
@@ -41,8 +42,8 @@ export function SmartDatePicker({
   );
 
   const actions: Action[] = [
-    { id: 'copy', label: 'Copy', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'copy', label: 'Copy Details', type: 'primary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const copyPayload = useMemo(() => ({
@@ -64,13 +65,11 @@ export function SmartDatePicker({
 
   return (
     <div className="domain-component smart-date-picker">
-      <header className="component-header">
-        <span className="type-icon">D</span>
-        <div className="type-info">
-          <h2>{label}</h2>
-          <span className="hint">Pick a date/time and copy the result</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={CalendarDays}
+        title={label}
+        subtitle="Pick a date/time and copy the result"
+      />
 
       <div className="component-body">
         <div className="field-grid">

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar } from '../shared';
+import { CheckSquare, Percent, Square } from 'lucide-react';
+import { ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from '../domain/auriActionFallback';
 
@@ -42,8 +43,8 @@ export function ProgressTracker({
   }, [steps]);
 
   const actions: Action[] = [
-    { id: 'copy', label: 'Copy', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'copy', label: 'Copy Text', type: 'primary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const handleAction = (actionId: string) => {
@@ -71,13 +72,11 @@ export function ProgressTracker({
 
   return (
     <div className="domain-component progress-tracker">
-      <header className="component-header">
-        <span className="type-icon">%</span>
-        <div className="type-info">
-          <h2>{title}</h2>
-          <span className="hint">{done}/{total} complete</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={Percent}
+        title={title}
+        subtitle={`${done}/${total} complete`}
+      />
 
       <div className="component-body">
         <div className="progress-bar">
@@ -90,8 +89,9 @@ export function ProgressTracker({
                 type="button"
                 className="task-checkbox"
                 onClick={() => toggle(idx)}
+                aria-label={step.done ? 'Mark incomplete' : 'Mark complete'}
               >
-                {step.done ? '✓' : '☐'}
+                {step.done ? <CheckSquare size={18} aria-hidden="true" /> : <Square size={18} aria-hidden="true" />}
               </button>
               <span className="task-text">{step.label}</span>
             </li>

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar } from '../shared';
+import { GitCompare } from 'lucide-react';
+import { ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from '../domain/auriActionFallback';
 
@@ -48,8 +49,8 @@ export function ComparisonView({
   );
 
   const actions: Action[] = [
-    { id: 'copy', label: 'Copy', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'copy', label: 'Copy Text', type: 'primary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const copyPayload = useMemo(() => ({
@@ -71,13 +72,11 @@ export function ComparisonView({
 
   return (
     <div className="domain-component comparison-view">
-      <header className="component-header">
-        <span className="type-icon">≍</span>
-        <div className="type-info">
-          <h2>{title}</h2>
-          <span className="hint">Side-by-side comparison</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={GitCompare}
+        title={title}
+        subtitle="Side-by-side comparison"
+      />
 
       <div className="component-body">
         <div className="comparison-grid">

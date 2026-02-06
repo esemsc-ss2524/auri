@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar } from '../shared';
+import { Table } from 'lucide-react';
+import { ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from '../domain/auriActionFallback';
 
@@ -53,7 +54,7 @@ export function DataTable({
 
   const actions: Action[] = [
     { id: 'copy', label: 'Copy CSV', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const copyPayload = useMemo(() => {
@@ -90,13 +91,11 @@ export function DataTable({
   };
   return (
     <div className="domain-component data-table">
-      <header className="component-header">
-        <span className="type-icon">T</span>
-        <div className="type-info">
-          <h2>{title}</h2>
-          <span className="hint">Copy as CSV for spreadsheets</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={Table}
+        title={title}
+        subtitle="Copy as CSV for spreadsheets"
+      />
 
       <div className="component-body">
         <div className="table-scroll">
