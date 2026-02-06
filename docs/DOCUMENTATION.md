@@ -45,11 +45,19 @@ Auri is a Linux desktop assistant that transforms screenshots into intelligent, 
 
 | Screenshot Type | What Auri Does | Example Actions |
 |----------------|----------------|-----------------|
-| **Event Flyer** | Extracts event details | Add to calendar, plan journey |
-| **Checklist** | Converts to tasks | Create tasks, set due dates |
-| **Receipt** | Itemizes expenses | Log expense, track spending |
+| **Event Flyers** | Extracts event details | Add to calendar, plan journey |
+| **Checklists** | Converts to tasks | Create tasks, set due dates |
+| **Receipts** | Itemizes expenses | Log expense, track spending |
 | **Study Notes** | Generates flashcards | Export flashcards, review |
 | **Navigation** | Plans journey | Open maps, add travel time |
+| **Memes** | Extracts caption & template | Save to collection, copy text |
+| **Book Covers** | Identifies book details | Add to reading list, ISBN lookup |
+| **Math Equations** | Converts to LaTeX | Copy LaTeX, search formulas |
+| **Recipes** | Extracts ingredients | Generate shopping list, save recipe |
+| **Products** | Identifies price & details | Add to wishlist, search alternatives |
+| **Social Posts** | Archives post content | Save bookmark, copy text |
+| **QR Codes** | Decodes & expands URLs | Open link, verify safety |
+| **Handwriting** | OCR transcription | Copy text, extract tasks |
 | **Generic** | Extracts text | Copy, search, dismiss |
 
 ---
@@ -354,6 +362,197 @@ When users trigger actions:
 
 ---
 
+### 7. Meme Collector
+
+**Trigger:** Image macros, memes, reaction images
+
+**Extracted Data:**
+- Caption/text overlay
+- Meme template (if recognizable)
+- Category (reaction, relatable, wholesome, etc.)
+- Tags
+
+**Actions:**
+- `save:collection` - Save to organized meme collection
+- `copy` - Copy meme text separately
+
+**UI Features:**
+- Caption extraction display
+- Category selector
+- Tag management
+- Template identification
+
+---
+
+### 8. Book to Reading List
+
+**Trigger:** Book covers, e-reader screenshots, book recommendation lists
+
+**Extracted Data:**
+- Title
+- Author
+- ISBN (if visible)
+- Genre
+- Synopsis (if visible)
+
+**Actions:**
+- `save:reading-list` - Add to personal reading list
+- `copy` - Copy "Title by Author" formatted text
+
+**UI Features:**
+- Editable title and author fields
+- ISBN display
+- Genre tags
+- Priority selection
+
+---
+
+### 9. Math to LaTeX
+
+**Trigger:** Mathematical equations, formulas, scientific notation
+
+**Extracted Data:**
+- LaTeX code representation
+- Plain text form
+- Variables identified
+- Equation type (algebra, calculus, etc.)
+- Difficulty level
+
+**Actions:**
+- `copy` - Copy LaTeX code
+- `search` - Search for similar equations
+
+**UI Features:**
+- Editable LaTeX textarea
+- Equation preview
+- Context display
+- Difficulty indicator
+
+---
+
+### 10. Recipe to Shopping List
+
+**Trigger:** Recipe cards, cookbook pages, online recipes
+
+**Extracted Data:**
+- Recipe title
+- Servings
+- Prep/cook time
+- Ingredients (with quantities and units)
+- Instructions
+- Tags (vegetarian, quick, etc.)
+
+**Actions:**
+- `save:shopping-list` - Generate shopping list
+- `save:recipe` - Save to recipe collection
+- `copy` - Copy formatted recipe
+
+**UI Features:**
+- Editable ingredients list
+- Instruction steps
+- Servings adjuster
+- Tag management
+
+---
+
+### 11. Product to Wishlist
+
+**Trigger:** E-commerce product pages, price tags, product reviews
+
+**Extracted Data:**
+- Product name
+- Brand
+- Price (with currency)
+- Rating
+- Availability status
+- Features
+
+**Actions:**
+- `save:wishlist` - Add to shopping wishlist
+- `search` - Search for alternatives
+- `copy` - Copy product details
+
+**UI Features:**
+- Editable name and price
+- Rating display
+- Feature list
+- Availability indicator
+
+---
+
+### 12. Social Post Archive
+
+**Trigger:** Twitter/X, Instagram, LinkedIn, Reddit, Facebook screenshots
+
+**Extracted Data:**
+- Platform identification
+- Author/username
+- Post content
+- Timestamp
+- Engagement metrics (likes, comments, shares)
+- Hashtags and mentions
+
+**Actions:**
+- `save:bookmark` - Save as bookmark with tags
+- `copy` - Copy post text
+- `search` - Search related content
+
+**UI Features:**
+- Platform badge
+- Author display
+- Content preview
+- Engagement metrics
+- Timestamp
+
+---
+
+### 13. QR Code Handler
+
+**Trigger:** QR codes, shortened URLs
+
+**Extracted Data:**
+- QR code type (URL, WiFi, contact, text)
+- Decoded content
+- Expanded URL (if shortened)
+- Safety assessment
+
+**Actions:**
+- `url:open` - Open link in browser
+- `url:expand` - Expand shortened URL (security check)
+- `copy` - Copy URL or text content
+- `search` - Search for link information
+
+**UI Features:**
+- Decoded content display
+- URL expansion status
+- Safety indicator
+- QR type badge
+
+---
+
+### 14. Handwriting OCR
+
+**Trigger:** Handwritten notes, whiteboard photos, sticky notes
+
+**Extracted Data:**
+- OCR transcription
+- Confidence score
+- Language detection
+- Suggested type (meeting notes, ideas, todo, etc.)
+
+**Actions:**
+- `copy` - Copy transcription
+- `save:tasks` - Extract action items
+- `search` - Search transcribed content
+
+**UI Features:**
+- Editable transcription
+- Confidence indicator
+- Type classification
+- Task extraction preview
+
+---
+
 ## UI Components
 
 ### Shared Components
@@ -427,6 +626,120 @@ This allows the Tambo AI to modify fields through conversation:
 User: "Change the date to next Friday"
 Tambo: *Updates date field in real-time*
 ```
+
+---
+
+### UI Primitives
+
+Auri includes 10 reusable UI primitives that Tambo can compose for complex layouts:
+
+#### 1. DataTable
+Displays structured data with CSV export functionality.
+
+**Features:**
+- Column headers with auto-generation
+- Row-based data display (limits to 50 rows visible)
+- CSV export via copy action
+- Sortable and filterable
+
+**Use cases:** Price comparisons, ingredient lists, inventory
+
+#### 2. Timeline
+Simple timeline for chronological events.
+
+**Features:**
+- Date-ordered event display
+- Interactive event clicking
+- Collapsible event details
+
+**Use cases:** Project roadmaps, historical timelines, study schedules
+
+#### 3. CodeEditor
+Basic code display with syntax highlighting.
+
+**Features:**
+- Language detection
+- Line numbers
+- Monospace font
+- Copy code action
+
+**Use cases:** Code snippets, terminal commands, configuration files
+
+#### 4. ComparisonView
+Side-by-side text comparison.
+
+**Features:**
+- Two-column layout
+- Synchronized scrolling
+- Title for each pane
+
+**Use cases:** Before/after text, code diffs, document comparison
+
+#### 5. TagManager
+Tag creation and management with AI suggestions.
+
+**Features:**
+- Create new tags
+- Select/deselect existing tags
+- AI-suggested tags
+- Tag color coding
+
+**Use cases:** Content organization, screenshot categorization
+
+#### 6. DynamicFormBuilder
+Type-safe form builder with validation.
+
+**Features:**
+- Multiple field types (text, number, email, date, select, checkbox)
+- Required field validation
+- Regex pattern validation
+- Submit handler
+
+**Use cases:** Contact forms, surveys, settings configuration
+
+#### 7. ImageGallery
+Multi-image display with layouts.
+
+**Features:**
+- Grid, carousel, or masonry layout
+- Multi-select capability
+- Delete and reorder
+- Image actions
+
+**Use cases:** Product galleries, before/after, design mockups
+
+#### 8. ProgressTracker
+Step-by-step progress visualization.
+
+**Features:**
+- Completed/in-progress/pending states
+- Current step indicator
+- Step labels
+- Optional skip functionality
+
+**Use cases:** Project milestones, course progress, recipe steps
+
+#### 9. ReviewSummary
+Rating aggregation and review display.
+
+**Features:**
+- Star rating display
+- Rating breakdown (5-star to 1-star)
+- Total review count
+- Top reviews preview
+
+**Use cases:** Product reviews, restaurant ratings, app ratings
+
+#### 10. SmartDatePicker
+Intelligent date selection with scheduling.
+
+**Features:**
+- Single, range, or multiple date modes
+- AI-suggested dates
+- Conflict detection
+- Timezone support
+
+**Use cases:** Event scheduling, deadline setting, travel planning
 
 ---
 

@@ -216,7 +216,7 @@ auri/
 │
 ├── docs/                        # Documentation
 │   ├── DOCUMENTATION.md         # Complete user documentation
-│   └── NEW_FEATURES_ROADMAP.md  # Future feature ideas
+│   └── FUTURE_ENHANCEMENTS.md  # Future feature ideas
 │
 ├── package.json
 ├── vite.config.ts
@@ -361,7 +361,7 @@ Add action handlers in `src/main/services/actions.ts`
 ### In Progress (v0.2)
 - [ ] Local Tambo deployment (eliminate network latency)
 - [ ] Multi-window architecture (dockable panels)
-- [ ] Expanded domain types (see NEW_FEATURES_ROADMAP.md)
+- [ ] Expanded domain types (see FUTURE_ENHANCEMENTS.md)
 - [ ] Real integrations (Google Calendar, Todoist, etc.)
 - [ ] Settings UI and customization
 
@@ -374,14 +374,14 @@ Add action handlers in `src/main/services/actions.ts`
 - [ ] Voice command integration
 - [ ] Team collaboration features
 
-**See the full roadmap:** [NEW_FEATURES_ROADMAP.md](docs/NEW_FEATURES_ROADMAP.md)
+**See the full roadmap:** [FUTURE_ENHANCEMENTS.md](docs/FUTURE_ENHANCEMENTS.md)
 
 ---
 
 ## Documentation
 
 - **[Complete Documentation](docs/DOCUMENTATION.md)** - Architecture, API reference, troubleshooting
-- **[New Features Roadmap](docs/NEW_FEATURES_ROADMAP.md)** - Upcoming features and creative ideas
+- **[New Features Roadmap](docs/FUTURE_ENHANCEMENTS.md)** - Upcoming features and creative ideas
 
 ---
 
