@@ -174,8 +174,16 @@ export function UIWindow() {
   const isActive = isFocused || !activeWindowId || !windowId || activeWindowId === windowId;
 
   const contextHelpers = useMemo(() => {
+    const history = Array.isArray(state.analysisHistory)
+      ? state.analysisHistory
+      : [];
+
     if (!seedAnalysis) {
       const helpers: ContextHelpers = {
+        analysisHistory: () => ({
+          key: 'analysisHistory',
+          value: JSON.stringify(history),
+        }),
         taskInstruction: () => ({
           key: 'taskInstruction',
           value: instruction,
@@ -235,6 +243,10 @@ export function UIWindow() {
           message: seedAnalysis.message,
         }),
       }),
+      analysisHistory: () => ({
+        key: 'analysisHistory',
+        value: JSON.stringify(history),
+      }),
       taskInstruction: () => ({
         key: 'taskInstruction',
         value: instruction,
@@ -245,7 +257,7 @@ export function UIWindow() {
       }),
     };
     return helpers;
-  }, [instruction, seedAnalysis]);
+  }, [instruction, seedAnalysis, state.analysisHistory]);
 
   if (!TAMBO_ENABLED) {
     return (

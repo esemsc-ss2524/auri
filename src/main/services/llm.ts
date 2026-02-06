@@ -13,13 +13,44 @@ const NEXT_STEP_TAMBO_COMPONENTS = [
   'ReceiptToExpense',
   'NoteToFlashcards',
   'JourneyPlanner',
+  'MemeCollector',
+  'BookToReadingList',
+  'MathToLatex',
+  'RecipeToShoppingList',
+  'ProductToWishlist',
+  'SocialPostArchive',
+  'QRCodeHandler',
+  'HandwritingOcr',
+  'DynamicFormBuilder',
+  'DataTable',
+  'Timeline',
+  'ImageGallery',
+  'CodeEditor',
+  'ComparisonView',
+  'TagManager',
+  'ProgressTracker',
+  'ReviewSummary',
+  'SmartDatePicker',
   'GenericContent',
 ] as const;
 
 /**
  * Classification types for screenshots
  */
-export type ClassificationType = 'event' | 'checklist' | 'receipt' | 'note' | 'unknown';
+export type ClassificationType =
+  | 'event'
+  | 'checklist'
+  | 'receipt'
+  | 'note'
+  | 'meme'
+  | 'book'
+  | 'math'
+  | 'recipe'
+  | 'product'
+  | 'social-post'
+  | 'qr-code'
+  | 'handwriting'
+  | 'unknown';
 
 /**
  * Component names that Tambo will render
@@ -29,6 +60,14 @@ export type ComponentType =
   | 'ChecklistToTasks'
   | 'ReceiptToExpense'
   | 'NoteToFlashcards'
+  | 'MemeCollector'
+  | 'BookToReadingList'
+  | 'MathToLatex'
+  | 'RecipeToShoppingList'
+  | 'ProductToWishlist'
+  | 'SocialPostArchive'
+  | 'QRCodeHandler'
+  | 'HandwritingOcr'
   | 'GenericContent';
 
 /**
@@ -63,10 +102,33 @@ export interface AnalysisResult {
 export class LLMService {
   private genAI: GoogleGenerativeAI;
   private modelName: string;
+  private analysisHistory: Array<{
+    timestamp: number;
+    type: ClassificationType;
+    message: string;
+    props: Record<string, string | number | boolean>;
+  }> = [];
 
   constructor(apiKey: string, modelName = 'gemini-2.5-flash-lite') {
     this.genAI = new GoogleGenerativeAI(apiKey);
     this.modelName = modelName;
+  }
+
+  getAnalysisHistorySnapshot(): Array<{
+    minutesAgo: number;
+    type: ClassificationType;
+    message: string;
+    props: Record<string, string | number | boolean>;
+  }> {
+    const now = Date.now();
+    return this.analysisHistory
+      .slice(-25)
+      .map((entry) => ({
+        minutesAgo: Math.max(0, Math.round((now - entry.timestamp) / 60000)),
+        type: entry.type,
+        message: entry.message,
+        props: entry.props,
+      }));
   }
 
   /**
@@ -91,7 +153,7 @@ export class LLMService {
 
     try {
       // Send to Gemini
-      const result = await model.generateContent({
+      const geminiResult = await model.generateContent({
         contents: [{
           role: 'user',
           parts: [
@@ -110,7 +172,7 @@ export class LLMService {
         },
       });
 
-      const response = result.response;
+      const response = geminiResult.response;
       const text = response.text();
 
       console.log('Gemini raw response:', text);
@@ -130,10 +192,13 @@ export class LLMService {
         }
       }
 
-      return {
+      const analysisResult: AnalysisResult = {
         ...parsed,
         nextSteps,
       };
+
+      this.recordAnalysisHistory(analysisResult);
+      return analysisResult;
 
     } catch (error) {
       console.error('Gemini analysis error:', error);
@@ -169,6 +234,14 @@ CLASSIFICATION TYPES:
 - checklist: Todo list, shopping list, task list, checklist, bullet points of items to do
 - receipt: Store receipt, invoice, bill, payment confirmation, order summary
 - note: Study notes, educational content, diagrams, handwritten notes, lecture slides
+- meme: Meme images, funny social media screenshots, reaction images, image macros
+- book: Book covers, e-reader screenshots, book recommendation lists
+- math: Mathematical equations, formulas, homework problems, handwritten math
+- recipe: Recipe screenshots, ingredient lists, cooking instructions
+- product: Product listings, price tags, e-commerce pages, marketplace listings
+- social-post: Social media posts (Twitter/X, Instagram, Reddit, LinkedIn, Facebook)
+- qr-code: QR codes, shortened links, WiFi QR codes, event registration QR codes
+- handwriting: Handwritten notes, whiteboards, sticky notes, sketches with text
 - unknown: Anything that doesn't clearly fit the above categories
 
 COMPONENTS (choose based on classification):
@@ -176,6 +249,14 @@ COMPONENTS (choose based on classification):
 - ChecklistToTasks: For checklists - extract list title and individual items with completion status
 - ReceiptToExpense: For receipts - extract merchant, total, date, currency, line items
 - NoteToFlashcards: For study notes - extract topic and generate Q&A flashcards
+- MemeCollector: For memes - extract caption/joke text, tags, category
+- BookToReadingList: For books - extract title/author/isbn and any visible synopsis
+- MathToLatex: For math - extract one or more LaTeX equations and surrounding context
+- RecipeToShoppingList: For recipes - extract title, ingredients, and instructions
+- ProductToWishlist: For products - extract name, price, merchant, and key features
+- SocialPostArchive: For social posts - extract platform, author, content, and URL if visible
+- QRCodeHandler: For QR codes/links - extract type and content, and URL if present
+- HandwritingOcr: For handwriting - extract transcription and detect lists/action items when possible
 - GenericContent: For unknown content - extract any visible text
 
 EXTRACTION GUIDELINES:
@@ -183,14 +264,22 @@ EXTRACTION GUIDELINES:
 - For checklists: Extract each item, mark as completed if checked/crossed
 - For receipts: Find store name, total amount, date, individual items if visible
 - For notes: Identify the topic and create 2-5 flashcard Q&A pairs from the content
+- For memes: Extract the main caption/joke text and a short set of tags
+- For books: Extract title/author, and ISBN if clearly visible
+- For math: Prefer valid LaTeX. If uncertain, output best-effort LaTeX and include plainText.
+- For recipes: Extract ingredients as structured items and instructions as ordered steps
+- For products: Extract the displayed price and currency if visible
+- For social-posts: Extract the visible post content as plain text
+- For qr-codes: If you can read the QR/link, include it in props
+- For handwriting: Transcribe the text and infer if it contains lists
 
 Respond with ONLY valid JSON in this exact format (no markdown, no explanation):
 {
   "classification": {
-    "type": "event|checklist|receipt|note|unknown",
+    "type": "event|checklist|receipt|note|meme|book|math|recipe|product|social-post|qr-code|handwriting|unknown",
     "confidence": 0.0-1.0
   },
-  "component": "EventToCalendar|ChecklistToTasks|ReceiptToExpense|NoteToFlashcards|GenericContent",
+  "component": "EventToCalendar|ChecklistToTasks|ReceiptToExpense|NoteToFlashcards|MemeCollector|BookToReadingList|MathToLatex|RecipeToShoppingList|ProductToWishlist|SocialPostArchive|QRCodeHandler|HandwritingOcr|GenericContent",
   "props": {
     // Component-specific extracted data - see examples below
   },
@@ -206,7 +295,16 @@ ${JSON.stringify(actionIds, null, 2)}
 Rules for suggestedActions:
 - Use ONLY action ids from ACTION IDS.
 - Never invent new action ids.
-- Prefer the primary action that matches the classification (calendar/tasks/expense/flashcards).
+- Prefer the primary action that matches the classification:
+  - event -> calendar:create
+  - checklist/recipe/handwriting -> tasks:create
+  - receipt -> expense:log
+  - note/math -> copy
+  - meme -> file:save
+  - book -> reading-list:add
+  - product -> wishlist:add
+  - social-post -> bookmark:save
+  - qr-code -> url:open (or url:expand if it is shortened)
 - Always include a secondary "dismiss" action.
 
 PROPS EXAMPLES:
@@ -340,6 +438,29 @@ For GenericContent:
       tamboComponents: NEXT_STEP_TAMBO_COMPONENTS,
     };
 
+    const now = new Date();
+
+    const history = (() => {
+      const recent = this.analysisHistory
+        .slice(-8)
+        .map((entry) => ({
+          minutesAgo: Math.max(0, Math.round((now.getTime() - entry.timestamp) / 60000)),
+          type: entry.type,
+          message: entry.message,
+          props: entry.props,
+        }));
+
+      const counts: Record<string, number> = {};
+      for (const entry of this.analysisHistory.slice(-25)) {
+        counts[entry.type] = (counts[entry.type] ?? 0) + 1;
+      }
+
+      return {
+        recent,
+        counts,
+      };
+    })();
+
     return `You are planning follow-up "Next steps" buttons for a screenshot assistant.
 
 You must only suggest tasks that are executable with the provided capabilities.
@@ -352,6 +473,8 @@ ${JSON.stringify({
   classification: analysis.classification,
   componentAlreadyShown: analysis.component,
   actionsAlreadyShown: analysis.suggestedActions.map((action) => action.id),
+  now: now.toISOString(),
+  history,
   props: (() => {
     const getStringProp = (key: string): string | undefined => {
       const value = analysis.props[key];
@@ -597,6 +720,50 @@ Output format:
     return combined.slice(0, 2000);
   }
 
+  private recordAnalysisHistory(analysis: AnalysisResult): void {
+    const MAX_ENTRIES = 50;
+    const MAX_STRING_CHARS = 200;
+    const MAX_KEYS = 12;
+
+    const props: Record<string, string | number | boolean> = {};
+    let kept = 0;
+
+    for (const [key, value] of Object.entries(analysis.props)) {
+      if (kept >= MAX_KEYS) break;
+      if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if (!trimmed) continue;
+        props[key] = trimmed.length > MAX_STRING_CHARS
+          ? `${trimmed.slice(0, MAX_STRING_CHARS)}…`
+          : trimmed;
+        kept += 1;
+        continue;
+      }
+
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        props[key] = value;
+        kept += 1;
+        continue;
+      }
+
+      if (typeof value === 'boolean') {
+        props[key] = value;
+        kept += 1;
+      }
+    }
+
+    this.analysisHistory.push({
+      timestamp: Date.now(),
+      type: analysis.classification.type,
+      message: analysis.message,
+      props,
+    });
+
+    if (this.analysisHistory.length > MAX_ENTRIES) {
+      this.analysisHistory.splice(0, this.analysisHistory.length - MAX_ENTRIES);
+    }
+  }
+
   private normalizeNextSteps(rawSteps: unknown[], analysis: AnalysisResult): NextStep[] {
     type ActionNextStep = Extract<NextStep, { kind: 'action' }>;
     type ActionId = ActionNextStep['actionId'];
@@ -797,7 +964,21 @@ Output format:
    * Validate classification type
    */
   private validateClassificationType(type: string | undefined): ClassificationType {
-    const validTypes: ClassificationType[] = ['event', 'checklist', 'receipt', 'note', 'unknown'];
+    const validTypes: ClassificationType[] = [
+      'event',
+      'checklist',
+      'receipt',
+      'note',
+      'meme',
+      'book',
+      'math',
+      'recipe',
+      'product',
+      'social-post',
+      'qr-code',
+      'handwriting',
+      'unknown',
+    ];
     if (type && validTypes.includes(type as ClassificationType)) {
       return type as ClassificationType;
     }
@@ -813,6 +994,14 @@ Output format:
       'ChecklistToTasks',
       'ReceiptToExpense',
       'NoteToFlashcards',
+      'MemeCollector',
+      'BookToReadingList',
+      'MathToLatex',
+      'RecipeToShoppingList',
+      'ProductToWishlist',
+      'SocialPostArchive',
+      'QRCodeHandler',
+      'HandwritingOcr',
       'GenericContent',
     ];
     if (component && validComponents.includes(component as ComponentType)) {
@@ -876,6 +1065,46 @@ Output format:
           { id: 'flashcards:export', label: 'Create Flashcards', type: 'primary' },
           { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
         ];
+      case 'meme':
+        return [
+          { id: 'file:save', label: 'Save', type: 'primary' },
+          { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+        ];
+      case 'book':
+        return [
+          { id: 'reading-list:add', label: 'Add to Reading List', type: 'primary' },
+          { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+        ];
+      case 'math':
+        return [
+          { id: 'copy', label: 'Copy LaTeX', type: 'primary' },
+          { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+        ];
+      case 'recipe':
+        return [
+          { id: 'tasks:create', label: 'Create Shopping List', type: 'primary' },
+          { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+        ];
+      case 'product':
+        return [
+          { id: 'wishlist:add', label: 'Add to Wishlist', type: 'primary' },
+          { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+        ];
+      case 'social-post':
+        return [
+          { id: 'bookmark:save', label: 'Save Bookmark', type: 'primary' },
+          { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+        ];
+      case 'qr-code':
+        return [
+          { id: 'url:open', label: 'Open Link', type: 'primary' },
+          { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+        ];
+      case 'handwriting':
+        return [
+          { id: 'tasks:create', label: 'Create Tasks', type: 'primary' },
+          { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+        ];
       default:
         return [
           { id: 'copy', label: 'Copy Text', type: 'primary' },
@@ -905,6 +1134,29 @@ Output format:
         const topic = props.topic || 'some study notes';
         const cardCount = Array.isArray(props.cards) ? props.cards.length : 0;
         return `I found ${topic} and created ${cardCount} flashcards. Want to review or export them?`;
+      case 'meme':
+        return 'This looks like a meme. Want to save it or copy the caption?';
+      case 'book': {
+        const title = typeof props.title === 'string' ? props.title : 'this book';
+        const author = typeof props.author === 'string' && props.author.trim() ? ` by ${props.author}` : '';
+        return `I found a book: ${title}${author}. Want to add it to your reading list?`;
+      }
+      case 'math':
+        return 'I found some math. I can extract LaTeX for you to copy.';
+      case 'recipe': {
+        const title = typeof props.title === 'string' && props.title.trim() ? props.title : 'a recipe';
+        return `I found ${title}. Want me to create a shopping list?`;
+      }
+      case 'product': {
+        const name = typeof props.name === 'string' && props.name.trim() ? props.name : 'a product';
+        return `I found ${name}. Want to add it to your wishlist?`;
+      }
+      case 'social-post':
+        return 'I found a social post. Want to save it as a bookmark?';
+      case 'qr-code':
+        return 'I found a QR code/link. Want to verify it or open it?';
+      case 'handwriting':
+        return 'I found handwritten notes. Want me to extract tasks or copy the transcription?';
       default:
         return "I analyzed your screenshot. Let me know what you'd like to do with this content.";
     }

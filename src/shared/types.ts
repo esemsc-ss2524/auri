@@ -11,7 +11,20 @@ export interface ScreenshotData {
 // LLM analysis result
 export interface AnalysisResult {
   classification: {
-    type: 'event' | 'checklist' | 'receipt' | 'note' | 'unknown';
+    type:
+      | 'event'
+      | 'checklist'
+      | 'receipt'
+      | 'note'
+      | 'meme'
+      | 'book'
+      | 'math'
+      | 'recipe'
+      | 'product'
+      | 'social-post'
+      | 'qr-code'
+      | 'handwriting'
+      | 'unknown';
     confidence: number;
   };
   component: string;
@@ -41,6 +54,14 @@ export type NextStep =
         | 'expense:log'
         | 'flashcards:export'
         | 'maps:open'
+        | 'file:save'
+        | 'reading-list:add'
+        | 'recipe-book:add'
+        | 'wishlist:add'
+        | 'bookmark:save'
+        | 'url:open'
+        | 'url:expand'
+        | 'scan:verify'
         | 'copy'
         | 'search';
       payload?: unknown;

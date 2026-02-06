@@ -1,0 +1,130 @@
+import { useMemo } from 'react';
+import { useTamboComponentState } from '@tambo-ai/react';
+import { ActionBar } from '../shared';
+import type { Action } from '../../../shared/types';
+import { runAuriActionFallback } from '../domain/auriActionFallback';
+
+export type DataTableCell = string | number | boolean | null;
+export type DataTableRow = { values: DataTableCell[] };
+
+export interface DataTableProps {
+  title?: string;
+  columns: string[];
+  rows: DataTableRow[];
+  onAction?: (actionId: string, payload?: unknown) => void;
+}
+
+function getDisplayColumns(columns: string[], rows: DataTableProps['rows']): string[] {
+  if (columns.length > 0) return columns;
+  return (rows[0]?.values || []).map((_, idx) => `Column ${idx + 1}`);
+}
+
+function csvEscape(value: unknown): string {
+  const text = value == null ? '' : String(value);
+  if (/[",\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+export function DataTable({
+  title: initialTitle,
+  columns: initialColumns,
+  rows: initialRows,
+  onAction,
+}: DataTableProps) {
+  const [title = initialTitle || 'Table'] = useTamboComponentState<string>(
+    'title',
+    initialTitle || 'Table',
+    initialTitle || 'Table',
+  );
+  const [columns = initialColumns] = useTamboComponentState<string[]>(
+    'columns',
+    initialColumns,
+    initialColumns,
+  );
+  const [rows = initialRows] = useTamboComponentState<DataTableProps['rows']>(
+    'rows',
+    initialRows,
+    initialRows,
+  );
+
+  const displayCols = useMemo(() => getDisplayColumns(columns, rows), [columns, rows]);
+
+  const actions: Action[] = [
+    { id: 'copy', label: 'Copy CSV', type: 'primary' },
+    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+  ];
+
+  const copyPayload = useMemo(() => {
+    const cols = displayCols;
+    const lines: string[] = [];
+    lines.push(cols.map(csvEscape).join(','));
+    for (const row of rows.slice(0, 200)) {
+      lines.push(
+        cols
+          .map((_, colIdx) => {
+            const value = row.values[colIdx] ?? '';
+            return csvEscape(value);
+          })
+          .join(','),
+      );
+    }
+    return { text: lines.join('\n') };
+  }, [displayCols, rows]);
+
+  const handleAction = (actionId: string) => {
+    const payload = actionId === 'copy' ? copyPayload : undefined;
+
+    if (!onAction) {
+      runAuriActionFallback(actionId, payload);
+      return;
+    }
+
+    if (payload) {
+      onAction(actionId, payload);
+      return;
+    }
+
+    onAction(actionId);
+  };
+  return (
+    <div className="domain-component data-table">
+      <header className="component-header">
+        <span className="type-icon">T</span>
+        <div className="type-info">
+          <h2>{title}</h2>
+          <span className="hint">Copy as CSV for spreadsheets</span>
+        </div>
+      </header>
+
+      <div className="component-body">
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                {displayCols.map((col, colIdx) => (
+                  <th key={colIdx}>{col}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(0, 50).map((row, idx) => (
+                <tr key={idx}>
+                  {displayCols.map((col, colIdx) => (
+                    <td key={`${idx}-${colIdx}`}>{String(row.values[colIdx] ?? '')}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.length > 50 && (
+            <div className="more-items">Showing first 50 rows</div>
+          )}
+        </div>
+      </div>
+
+      <ActionBar actions={actions} onAction={handleAction} />
+    </div>
+  );
+}
