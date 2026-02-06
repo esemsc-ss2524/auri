@@ -157,15 +157,6 @@ function InteractableContent({
       : 'other';
   };
 
-  const asMathDifficulty = (value: unknown) => {
-    return value === 'elementary'
-      || value === 'high-school'
-      || value === 'undergraduate'
-      || value === 'graduate'
-      ? value
-      : undefined;
-  };
-
   const asAvailability = (value: unknown) => {
     return value === 'in-stock' || value === 'out-of-stock' || value === 'limited'
       ? value
@@ -283,7 +274,7 @@ function InteractableContent({
           interactableId={interactableId}
           equations={(props.equations as any[]) || []}
           context={props.context as string}
-          difficulty={asMathDifficulty(props.difficulty)}
+          plainText={props.plainText as string}
           onAction={onAction}
         />
       );

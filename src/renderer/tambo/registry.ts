@@ -113,14 +113,17 @@ export const bookSchema = z.object({
 });
 
 export const mathSchema = z.object({
-  equations: z.array(z.object({
-    latex: z.string().describe('LaTeX equation'),
-    plainText: z.string().optional(),
-    variables: z.array(z.string()).optional(),
-    type: z.enum(['algebra', 'calculus', 'geometry', 'statistics', 'physics']).optional(),
-  })).describe('One or more extracted equations'),
+  equations: z.array(z.union([
+    z.object({
+      latex: z.string().describe('LaTeX equation'),
+      plainText: z.string().optional(),
+      variables: z.array(z.string()).optional(),
+      type: z.enum(['algebra', 'calculus', 'geometry', 'statistics', 'physics']).optional(),
+    }),
+    z.string(),
+  ])).describe('One or more extracted equations (objects with latex field, or plain strings)'),
   context: z.string().optional(),
-  difficulty: z.enum(['elementary', 'high-school', 'undergraduate', 'graduate']).optional(),
+  plainText: z.string().optional().describe('Plain text fallback for the equations'),
 });
 
 export const recipeSchema = z.object({
@@ -372,7 +375,6 @@ export const InteractableMath = withInteractable(MathToLatex, {
   stateSchema: z.object({
     latex: z.string(),
     context: z.string(),
-    difficulty: z.string(),
   }),
 });
 

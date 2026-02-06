@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
 import { ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
@@ -12,19 +12,25 @@ interface MathEquation {
 }
 
 export interface MathToLatexProps {
-  equations: MathEquation[];
+  equations: (MathEquation | string)[];
   context?: string;
-  difficulty?: 'elementary' | 'high-school' | 'undergraduate' | 'graduate';
+  plainText?: string;
   onAction?: (actionId: string, payload?: unknown) => void;
+}
+
+/** Normalize an equation entry that may be a plain string or an object. */
+function normalizeEquation(eq: MathEquation | string): MathEquation {
+  if (typeof eq === 'string') return { latex: eq };
+  return eq;
 }
 
 export function MathToLatex({
   equations: initialEquations,
   context: initialContext,
-  difficulty: initialDifficulty,
+  plainText: initialPlainText,
   onAction,
 }: MathToLatexProps) {
-  const [equations = initialEquations] = useTamboComponentState<MathEquation[]>(
+  const [rawEquations = initialEquations] = useTamboComponentState<(MathEquation | string)[]>(
     'equations',
     initialEquations,
     initialEquations,
@@ -34,18 +40,22 @@ export function MathToLatex({
     initialContext || '',
     initialContext || '',
   );
-  const [difficulty = initialDifficulty || 'undergraduate'] = useTamboComponentState<string>(
-    'difficulty',
-    initialDifficulty || 'undergraduate',
-    initialDifficulty || 'undergraduate',
+
+  const equations = useMemo(
+    () => (rawEquations || []).map(normalizeEquation),
+    [rawEquations],
   );
 
-  const first = equations[0];
-  const [latex = first?.latex || '', setLatex] = useTamboComponentState<string>(
-    'latex',
-    first?.latex || '',
-    first?.latex || '',
+  const combinedLatex = useMemo(
+    () => equations.map(eq => eq.latex).filter(Boolean).join('\n\n') || initialPlainText || '',
+    [equations, initialPlainText],
   );
+
+  const [latex, setLatex] = useState(combinedLatex);
+
+  useEffect(() => {
+    setLatex(combinedLatex);
+  }, [combinedLatex]);
 
   const actions: Action[] = [
     { id: 'copy', label: 'Copy LaTeX', type: 'primary' },
@@ -55,12 +65,12 @@ export function MathToLatex({
 
   const payloads = useMemo(() => {
     const copyText = latex.trim() ? latex.trim() : JSON.stringify(equations, null, 2);
-    const searchText = latex.trim() || first?.plainText || '';
+    const searchText = latex.trim() || equations[0]?.plainText || '';
     return {
       copy: { text: copyText },
       search: { text: searchText },
     };
-  }, [equations, first?.plainText, latex]);
+  }, [equations, latex]);
 
   const handleAction = (actionId: string) => {
     const payload = actionId === 'copy'
@@ -109,10 +119,6 @@ export function MathToLatex({
           </div>
         )}
 
-        <div className="math-meta">
-          <div><strong>Equations:</strong> {equations.length}</div>
-          <div><strong>Difficulty:</strong> {difficulty}</div>
-        </div>
       </div>
 
       <ActionBar actions={actions} onAction={handleAction} />
