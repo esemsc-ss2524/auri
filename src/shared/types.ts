@@ -129,6 +129,7 @@ export interface WindowAPI {
   spawn: (type: WindowType, data?: unknown) => Promise<IPCResponse<{ windowId: number }>>;
   close: (windowId?: number) => void;
   /**
+   * @deprecated Prefer `autoResize` for layout-driven changes.
    * Low-level resize that sets the window size directly.
    * Prefer `autoResize` for layout-driven changes.
    * Does not clamp to the display work area.
