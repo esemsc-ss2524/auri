@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar, EditableField } from '../shared';
+import { MessageSquare } from 'lucide-react';
+import { ActionBar, ComponentHeader, EditableField } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -72,8 +73,8 @@ export function SocialPostArchive({
 
   const actions: Action[] = [
     { id: 'bookmark:save', label: 'Save Bookmark', type: 'primary' },
-    { id: 'copy', label: 'Copy', type: 'secondary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'copy', label: 'Copy Text', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const payloads = useMemo(() => {
@@ -123,13 +124,11 @@ export function SocialPostArchive({
 
   return (
     <div className="domain-component social-post-archive">
-      <header className="component-header">
-        <span className="type-icon">S</span>
-        <div className="type-info">
-          <h2>Social post</h2>
-          <span className="hint">Archive it for later</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={MessageSquare}
+        title="Social Post"
+        subtitle="Archive it for later"
+      />
 
       <div className="component-body">
         <div className="field-grid">

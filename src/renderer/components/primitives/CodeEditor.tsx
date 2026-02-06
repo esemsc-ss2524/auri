@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar } from '../shared';
+import { Code } from 'lucide-react';
+import { ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from '../domain/auriActionFallback';
 
@@ -53,8 +54,8 @@ export function CodeEditor({
   );
 
   const actions: Action[] = [
-    { id: 'copy', label: 'Copy', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'copy', label: 'Copy Code', type: 'primary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const copyPayload = useMemo(() => ({ text: code }), [code]);
@@ -81,13 +82,11 @@ export function CodeEditor({
 
   return (
     <div className="domain-component code-editor">
-      <header className="component-header">
-        <span className="type-icon">C</span>
-        <div className="type-info">
-          <h2>{title}</h2>
-          <span className="hint">Language: {language}</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={Code}
+        title={title}
+        subtitle={`Language: ${language}`}
+      />
 
       <div className="component-body">
         <div className="code-editor-grid">

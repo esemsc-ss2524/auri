@@ -1,5 +1,6 @@
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar } from '../shared';
+import { FileText } from 'lucide-react';
+import { ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -29,9 +30,11 @@ export function GenericContent({
     { id: 'search', label: 'Search web for this' },
   ];
 
+  const primaryActionLabel = selectedAction === 'search' ? 'Search Web' : 'Copy Text';
+
   const actions: Action[] = [
-    { id: 'generic:execute', label: 'Continue', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'generic:execute', label: primaryActionLabel, type: 'primary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const handleAction = (actionId: string) => {
@@ -63,13 +66,11 @@ export function GenericContent({
 
   return (
     <div className="domain-component generic-content">
-      <header className="component-header">
-        <span className="type-icon">📄</span>
-        <div className="type-info">
-          <h2>Content Analyzed</h2>
-          <span className="hint">Choose what to do with this</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={FileText}
+        title="Content"
+        subtitle="Choose what to do next"
+      />
 
       <div className="component-body">
         {summary && (

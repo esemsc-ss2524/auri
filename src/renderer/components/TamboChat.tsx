@@ -3,6 +3,7 @@ import {
   useTamboThread,
   useTamboThreadInput,
 } from '@tambo-ai/react';
+import { ArrowRight } from 'lucide-react';
 import type { AnalysisResult } from '../../shared/types';
 import { TamboRenderer } from './TamboRenderer';
 
@@ -14,7 +15,7 @@ interface TamboChatProps {
 
 /**
  * Tambo chat interface for refining analysis results
- * The initial message comes from Gemini's analysis
+* The initial message comes from the analysis results
  */
 export function TamboChat({ analysis, onAction, onClose }: TamboChatProps) {
   const { thread } = useTamboThread();
@@ -113,7 +114,7 @@ export function TamboChat({ analysis, onAction, onClose }: TamboChatProps) {
           disabled={!value.trim() || isPending}
           className="chat-send-btn"
         >
-          {isPending ? '...' : '→'}
+          {isPending ? '...' : <ArrowRight size={14} aria-hidden="true" />}
         </button>
       </form>
 

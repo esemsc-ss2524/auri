@@ -1,5 +1,6 @@
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar } from '../shared';
+import { Clock } from 'lucide-react';
+import { ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from '../domain/auriActionFallback';
 
@@ -33,8 +34,8 @@ export function Timeline({
   );
 
   const actions: Action[] = [
-    { id: 'copy', label: 'Copy', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'copy', label: 'Copy Text', type: 'primary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const handleAction = (actionId: string) => {
@@ -64,13 +65,11 @@ export function Timeline({
 
   return (
     <div className="domain-component timeline">
-      <header className="component-header">
-        <span className="type-icon">L</span>
-        <div className="type-info">
-          <h2>{title}</h2>
-          <span className="hint">A simple time-ordered view</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={Clock}
+        title={title}
+        subtitle="A simple time-ordered view"
+      />
 
       <div className="component-body">
         <ul className="recipe-list">

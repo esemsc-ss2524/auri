@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar, EditableField } from '../shared';
+import { ImagePlus } from 'lucide-react';
+import { ActionBar, ComponentHeader, EditableField } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -50,9 +51,9 @@ export function MemeCollector({
   );
 
   const actions: Action[] = [
-    { id: 'file:save', label: 'Save', type: 'primary' },
-    { id: 'copy', label: 'Copy caption', type: 'secondary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'file:save', label: 'Save Meme', type: 'primary' },
+    { id: 'copy', label: 'Copy Caption', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const payloads = useMemo(() => {
@@ -91,13 +92,11 @@ export function MemeCollector({
 
   return (
     <div className="domain-component meme-collector">
-      <header className="component-header">
-        <span className="type-icon">M</span>
-        <div className="type-info">
-          <h2>Meme</h2>
-          <span className="hint">Save it or copy the caption</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={ImagePlus}
+        title="Meme"
+        subtitle="Save it or copy the caption"
+      />
 
       <div className="component-body">
         <EditableField

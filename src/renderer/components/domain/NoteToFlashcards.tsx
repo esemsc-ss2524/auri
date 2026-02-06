@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { EditableField, ActionBar } from '../shared';
+import { BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
+import { EditableField, ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -36,7 +37,7 @@ export function NoteToFlashcards({
 
   const actions: Action[] = [
     { id: 'flashcards:export', label: 'Export Flashcards', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const currentCard = cards[currentIndex];
@@ -93,13 +94,11 @@ export function NoteToFlashcards({
 
   return (
     <div className="domain-component note-to-flashcards">
-      <header className="component-header">
-        <span className="type-icon">📚</span>
-        <div className="type-info">
-          <h2>Study Notes Detected</h2>
-          <span className="hint">{cards.length} flashcards generated</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={BookOpen}
+        title="Flashcards"
+        subtitle={`${cards.length} cards`}
+      />
 
       <div className="component-body">
         <EditableField
@@ -142,8 +141,9 @@ export function NoteToFlashcards({
                 className="nav-btn"
                 onClick={handlePrevCard}
                 disabled={currentIndex === 0}
+                aria-label="Previous card"
               >
-                ←
+                <ChevronLeft size={16} aria-hidden="true" />
               </button>
               <span className="card-counter">
                 {currentIndex + 1} / {cards.length}
@@ -152,8 +152,9 @@ export function NoteToFlashcards({
                 className="nav-btn"
                 onClick={handleNextCard}
                 disabled={currentIndex === cards.length - 1}
+                aria-label="Next card"
               >
-                →
+                <ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>
 

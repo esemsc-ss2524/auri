@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { TamboProvider, useTamboThread, useTamboThreadInput } from '@tambo-ai/react';
 import type { ContextHelpers } from '@tambo-ai/react';
+import { ArrowRight, Sparkles, X } from 'lucide-react';
 import type { UIWindowData } from '../../shared/types';
 import { tamboComponents } from '../tambo/registry';
+import { KeyboardShortcuts } from '../components/shared';
 import { useSharedState } from '../contexts/SharedStateContext';
 
 // Tambo API key from environment (injected via preload or vite env)
@@ -68,7 +70,7 @@ function TaskChatPanel({ header }: { header: string }) {
           disabled={isPending}
         />
         <button type="submit" disabled={!value.trim() || isPending}>
-          {isPending ? '...' : '→'}
+          {isPending ? '...' : <ArrowRight size={14} aria-hidden="true" />}
         </button>
       </form>
     </div>
@@ -125,14 +127,16 @@ function TaskWorkspace({
     <div className="overlay-container horizontal-layout">
       <header className="overlay-header">
         <div className="header-title">
+          <Sparkles className="logo" aria-hidden="true" />
           <span className="title">{title}</span>
         </div>
         <button
           className="close-button"
           onClick={() => window.auriAPI?.window?.close()}
+          aria-label="Close"
           title="Close (Esc)"
         >
-          ×
+          <X aria-hidden="true" />
         </button>
       </header>
 
@@ -153,6 +157,15 @@ function TaskWorkspace({
           </aside>
         )}
       </div>
+
+      <footer className="overlay-footer">
+        <KeyboardShortcuts
+          shortcuts={[
+            { keys: 'Enter', description: 'Send' },
+            { keys: 'Esc', description: 'Close' },
+          ]}
+        />
+      </footer>
     </div>
   );
 }
@@ -264,21 +277,27 @@ export function UIWindow() {
       <div className="overlay-container">
         <header className="overlay-header">
           <div className="header-title">
+            <Sparkles className="logo" aria-hidden="true" />
             <span className="title">{title}</span>
           </div>
           <button
             className="close-button"
             onClick={() => window.auriAPI?.window?.close()}
+            aria-label="Close"
             title="Close (Esc)"
           >
-            ×
+            <X aria-hidden="true" />
           </button>
         </header>
         <main className="overlay-body">
           <div className="status-message">
-            <p>Tambo is not configured.</p>
+            <p>Chat is unavailable.</p>
           </div>
         </main>
+
+        <footer className="overlay-footer">
+          <KeyboardShortcuts shortcuts={[{ keys: 'Esc', description: 'Close' }]} />
+        </footer>
       </div>
     );
   }
@@ -288,14 +307,16 @@ export function UIWindow() {
       <div className="overlay-container">
         <header className="overlay-header">
           <div className="header-title">
+            <Sparkles className="logo" aria-hidden="true" />
             <span className="title">{title}</span>
           </div>
           <button
             className="close-button"
             onClick={() => window.auriAPI?.window?.close()}
+            aria-label="Close"
             title="Close (Esc)"
           >
-            ×
+            <X aria-hidden="true" />
           </button>
         </header>
         <main className="overlay-body">
@@ -303,6 +324,10 @@ export function UIWindow() {
             <p>No task instruction provided.</p>
           </div>
         </main>
+
+        <footer className="overlay-footer">
+          <KeyboardShortcuts shortcuts={[{ keys: 'Esc', description: 'Close' }]} />
+        </footer>
       </div>
     );
   }

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar, EditableField } from '../shared';
+import { PenTool } from 'lucide-react';
+import { ActionBar, ComponentHeader, EditableField } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -46,8 +47,8 @@ export function HandwritingOcr({
   );
 
   const actions: Action[] = [
-    { id: containsLists ? 'tasks:create' : 'copy', label: containsLists ? 'Create Tasks' : 'Copy text', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: containsLists ? 'tasks:create' : 'copy', label: containsLists ? 'Create Tasks' : 'Copy Text', type: 'primary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const payloads = useMemo(() => {
@@ -100,13 +101,11 @@ export function HandwritingOcr({
 
   return (
     <div className="domain-component handwriting-ocr">
-      <header className="component-header">
-        <span className="type-icon">H</span>
-        <div className="type-info">
-          <h2>Handwriting</h2>
-          <span className="hint">Edit the transcription and extract tasks</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={PenTool}
+        title="Handwriting"
+        subtitle="Edit the transcription and extract tasks"
+      />
 
       <div className="component-body">
         <div className="handwriting-meta">

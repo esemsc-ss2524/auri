@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar, EditableField } from '../shared';
+import { UtensilsCrossed } from 'lucide-react';
+import { ActionBar, ComponentHeader, EditableField } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -74,7 +75,7 @@ export function RecipeToShoppingList({
   const actions: Action[] = [
     { id: 'tasks:create', label: 'Create Shopping List', type: 'primary' },
     { id: 'recipe-book:add', label: 'Save Recipe', type: 'secondary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const payloads = useMemo(() => {
@@ -130,13 +131,11 @@ export function RecipeToShoppingList({
 
   return (
     <div className="domain-component recipe-to-shopping-list">
-      <header className="component-header">
-        <span className="type-icon">R</span>
-        <div className="type-info">
-          <h2>Recipe</h2>
-          <span className="hint">Create a shopping list or save it for later</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={UtensilsCrossed}
+        title="Recipe"
+        subtitle="Create a shopping list or save it for later"
+      />
 
       <div className="component-body">
         <EditableField

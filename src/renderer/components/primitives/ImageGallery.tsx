@@ -1,5 +1,6 @@
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar } from '../shared';
+import { Images } from 'lucide-react';
+import { ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from '../domain/auriActionFallback';
 
@@ -31,7 +32,7 @@ export function ImageGallery({
   );
 
   const actions: Action[] = [
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const handleAction = (actionId: string) => {
@@ -44,13 +45,11 @@ export function ImageGallery({
 
   return (
     <div className="domain-component image-gallery">
-      <header className="component-header">
-        <span className="type-icon">G</span>
-        <div className="type-info">
-          <h2>{title}</h2>
-          <span className="hint">{images.length} images</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={Images}
+        title={title}
+        subtitle={`${images.length} images`}
+      />
 
       <div className="component-body">
         <div className="gallery-grid">

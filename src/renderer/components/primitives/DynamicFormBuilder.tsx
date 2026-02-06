@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar } from '../shared';
+import { FormInput } from 'lucide-react';
+import { ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from '../domain/auriActionFallback';
 
@@ -39,7 +40,7 @@ export function DynamicFormBuilder({
 
   const actions: Action[] = [
     { id: 'copy', label: 'Copy JSON', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const copyPayload = useMemo(() => {
@@ -77,13 +78,11 @@ export function DynamicFormBuilder({
 
   return (
     <div className="domain-component dynamic-form-builder">
-      <header className="component-header">
-        <span className="type-icon">F</span>
-        <div className="type-info">
-          <h2>{title}</h2>
-          <span className="hint">Edit the fields and copy as JSON</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={FormInput}
+        title={title}
+        subtitle="Edit the fields and copy as JSON"
+      />
 
       <div className="component-body">
         <div className="dynamic-form-title">

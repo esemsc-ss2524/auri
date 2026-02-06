@@ -1,5 +1,6 @@
 import { useTamboComponentState } from '@tambo-ai/react';
-import { EditableField, ActionBar } from '../shared';
+import { Receipt } from 'lucide-react';
+import { EditableField, ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -57,7 +58,7 @@ export function ReceiptToExpense({
 
   const actions: Action[] = [
     { id: 'expense:log', label: 'Log Expense', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const handleAction = (actionId: string) => {
@@ -94,13 +95,11 @@ export function ReceiptToExpense({
 
   return (
     <div className="domain-component receipt-to-expense">
-      <header className="component-header">
-        <span className="type-icon">🧾</span>
-        <div className="type-info">
-          <h2>Receipt Detected</h2>
-          <span className="hint">Click to edit details</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={Receipt}
+        title="Receipt"
+        subtitle="Click any field to edit"
+      />
 
       <div className="component-body">
         <EditableField

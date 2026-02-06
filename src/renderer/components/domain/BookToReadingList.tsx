@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar, EditableField } from '../shared';
+import { Book } from 'lucide-react';
+import { ActionBar, ComponentHeader, EditableField } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from './auriActionFallback';
 
@@ -58,8 +59,8 @@ export function BookToReadingList({
 
   const actions: Action[] = [
     { id: 'reading-list:add', label: 'Add to Reading List', type: 'primary' },
-    { id: 'search', label: 'Search', type: 'secondary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'search', label: 'Search Online', type: 'secondary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const payloads = useMemo(() => {
@@ -99,13 +100,11 @@ export function BookToReadingList({
 
   return (
     <div className="domain-component book-to-reading-list">
-      <header className="component-header">
-        <span className="type-icon">B</span>
-        <div className="type-info">
-          <h2>Book</h2>
-          <span className="hint">Review details before saving</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={Book}
+        title="Book"
+        subtitle="Review details before saving"
+      />
 
       <div className="component-body">
         <EditableField

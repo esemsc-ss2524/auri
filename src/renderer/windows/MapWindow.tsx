@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import { Navigation, X } from 'lucide-react';
 import { JourneyPlanner } from '../components/domain/JourneyPlanner';
+import { KeyboardShortcuts } from '../components/shared';
 import { useSharedState } from '../contexts/SharedStateContext';
 import type { IPCResponse, LatLng } from '../../shared/types';
 
@@ -47,10 +49,11 @@ export function MapWindow() {
     <div className="overlay-container">
       <header className="overlay-header">
         <div className="header-title">
+          <Navigation className="logo" aria-hidden="true" />
           <span className="title">Journey</span>
         </div>
-        <button className="close-button" onClick={handleClose} title="Close (Esc)">
-          ×
+        <button className="close-button" onClick={handleClose} aria-label="Close" title="Close (Esc)">
+          <X aria-hidden="true" />
         </button>
       </header>
 
@@ -86,6 +89,10 @@ export function MapWindow() {
           <div className="journey-toast error">{error}</div>
         )}
       </main>
+
+      <footer className="overlay-footer">
+        <KeyboardShortcuts shortcuts={[{ keys: 'Esc', description: 'Close' }]} />
+      </footer>
     </div>
   );
 }

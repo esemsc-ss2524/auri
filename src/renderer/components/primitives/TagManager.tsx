@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
-import { ActionBar } from '../shared';
+import { Tags } from 'lucide-react';
+import { ActionBar, ComponentHeader } from '../shared';
 import type { Action } from '../../../shared/types';
 import { runAuriActionFallback } from '../domain/auriActionFallback';
 
@@ -35,8 +36,8 @@ export function TagManager({
   const [newTag, setNewTag] = useState('');
 
   const actions: Action[] = [
-    { id: 'copy', label: 'Copy', type: 'primary' },
-    { id: 'dismiss', label: 'Dismiss', type: 'secondary' },
+    { id: 'copy', label: 'Copy Tags', type: 'primary' },
+    { id: 'dismiss', label: 'Close', type: 'secondary' },
   ];
 
   const copyPayload = useMemo(() => ({ text: tags.join(', ') }), [tags]);
@@ -67,13 +68,11 @@ export function TagManager({
 
   return (
     <div className="domain-component tag-manager">
-      <header className="component-header">
-        <span className="type-icon">#</span>
-        <div className="type-info">
-          <h2>{title}</h2>
-          <span className="hint">Add or remove tags</span>
-        </div>
-      </header>
+      <ComponentHeader
+        icon={Tags}
+        title={title}
+        subtitle="Add or remove tags"
+      />
 
       <div className="component-body">
         <div className="tag-pills">
@@ -83,6 +82,7 @@ export function TagManager({
               type="button"
               className="tag-pill"
               onClick={() => removeTag(tag)}
+              aria-label={`Remove ${tag}`}
               title="Remove"
             >
               {tag}
@@ -119,6 +119,7 @@ export function TagManager({
                   type="button"
                   className="tag-pill"
                   onClick={() => addTag(tag)}
+                  aria-label={`Add ${tag}`}
                 >
                   {tag}
                 </button>
