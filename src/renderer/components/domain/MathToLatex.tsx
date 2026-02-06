@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTamboComponentState } from '@tambo-ai/react';
 import { ActionBar } from '../shared';
 import type { Action } from '../../../shared/types';
@@ -38,12 +38,11 @@ export function MathToLatex({
     [equations],
   );
 
-  const [latexState, setLatex] = useTamboComponentState<string>(
-    'latex',
-    combinedLatex,
-    combinedLatex,
-  );
-  const latex = latexState || combinedLatex;
+  const [latex, setLatex] = useState(combinedLatex);
+
+  useEffect(() => {
+    setLatex(combinedLatex);
+  }, [combinedLatex]);
 
   const actions: Action[] = [
     { id: 'copy', label: 'Copy LaTeX', type: 'primary' },
