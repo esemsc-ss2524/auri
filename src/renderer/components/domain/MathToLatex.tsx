@@ -38,7 +38,11 @@ export function MathToLatex({
   difficulty: initialDifficulty,
   onAction,
 }: MathToLatexProps) {
-  const equations = initialEquations;
+  const [equations = initialEquations] = useTamboComponentState<MathEquation[]>(
+    'equations',
+    initialEquations,
+    initialEquations,
+  );
   const [context = initialContext || ''] = useTamboComponentState<string>(
     'context',
     initialContext || '',
@@ -50,9 +54,20 @@ export function MathToLatex({
     initialDifficulty || 'undergraduate',
   );
 
-  const first = equations[0];
-  const seedLatex = (first?.latex ?? '').trim();
-  const equationKey = buildEquationKey(first);
+  const currentEquation = equations[0];
+  const initialEquation = initialEquations[0];
+  const activeEquation = currentEquation ?? initialEquation;
+  const first = activeEquation;
+  const currentLatex = (currentEquation?.latex ?? '').trim();
+  const initialLatex = (initialEquation?.latex ?? '').trim();
+  const shouldFallbackToInitialLatex =
+    !currentEquation ||
+    (!currentLatex &&
+      !!initialLatex &&
+      !!currentEquation?.plainText?.trim() &&
+      currentEquation.plainText.trim() === initialEquation?.plainText?.trim());
+  const seedLatex = currentLatex || (shouldFallbackToInitialLatex ? initialLatex : '');
+  const equationKey = buildEquationKey(activeEquation);
 
   const [latex = seedLatex, setLatex] = useTamboComponentState<string>(
     'latex',
