@@ -118,17 +118,27 @@ export class WindowManager {
       return;
     }
 
-    browserWindow.setBounds(nextBounds);
+    // Auto-resizes can happen frequently (chat toggles, ResizeObserver callbacks). Disabling
+    // animation reduces visible jank and intermediate resize events.
+    browserWindow.setBounds(nextBounds, /* animate */ false);
   }
 
   private parseResizeInput(input: unknown): { width: number; height: number } | null {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
 
-    // Treat IPC payloads as untrusted and avoid inherited/prototype-polluted values.
+    // Treat IPC payloads as untrusted and avoid inherited/prototype-polluted values or
+    // accessor-based side effects.
     if (!Object.prototype.hasOwnProperty.call(input, 'width')) return null;
     if (!Object.prototype.hasOwnProperty.call(input, 'height')) return null;
 
-    const { width, height } = input as { width: unknown; height: unknown };
+    const widthDesc = Object.getOwnPropertyDescriptor(input, 'width');
+    const heightDesc = Object.getOwnPropertyDescriptor(input, 'height');
+    if (!widthDesc || !heightDesc) return null;
+    if (typeof widthDesc.get === 'function' || typeof widthDesc.set === 'function') return null;
+    if (typeof heightDesc.get === 'function' || typeof heightDesc.set === 'function') return null;
+
+    const width = widthDesc.value;
+    const height = heightDesc.value;
     if (!isFiniteNumber(width) || !isFiniteNumber(height)) return null;
 
     const roundedWidth = Math.round(width);
