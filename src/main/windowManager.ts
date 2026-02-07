@@ -124,7 +124,10 @@ export class WindowManager {
   private parseResizeInput(input: unknown): { width: number; height: number } | null {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
 
-    const { width, height } = input as { width?: unknown; height?: unknown };
+    if (!Object.prototype.hasOwnProperty.call(input, 'width')) return null;
+    if (!Object.prototype.hasOwnProperty.call(input, 'height')) return null;
+
+    const { width, height } = input as { width: unknown; height: unknown };
     if (!isFiniteNumber(width) || !isFiniteNumber(height)) return null;
 
     const roundedWidth = Math.round(width);
