@@ -123,7 +123,6 @@ export class WindowManager {
 
   private parseResizeInput(input: unknown): { width: number; height: number } | null {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
-    if (Object.getPrototypeOf(input) !== Object.prototype) return null;
 
     const { width, height } = input as { width?: unknown; height?: unknown };
     if (!isFiniteNumber(width) || !isFiniteNumber(height)) return null;
