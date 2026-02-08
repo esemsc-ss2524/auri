@@ -4,7 +4,8 @@
   "description": "A generative desktop assistant for Ubuntu that transforms screenshots into actionable workflows",
   "main": "dist/main/main/main.js",
   "author": "Auri Team",
-  "license": "MIT",
+  "license": "UNLICENSED",
+  "private": true,
   "scripts": {
     "dev": "concurrently \"npm run dev:renderer\" \"npm run dev:main\"",
     "dev:renderer": "vite",
