@@ -6,7 +6,7 @@
 
 <div align="center">
 
-![Auri Demo](docs/assets/demo.gif)
+![Auri Demo](docs/assets/demo.png)
 
 [![Electron](https://img.shields.io/badge/Electron-latest-47848F?logo=electron)](https://www.electronjs.org/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev/)
