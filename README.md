@@ -8,7 +8,6 @@
 
 ![Auri Demo](docs/assets/demo.gif)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-latest-47848F?logo=electron)](https://www.electronjs.org/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev/)
 [![Tambo](https://img.shields.io/badge/Tambo-AI-FF6B6B)](https://tambo.ai/)
@@ -135,7 +134,7 @@ For complete documentation, see [DOCUMENTATION.md](docs/DOCUMENTATION.md)
 
 **Proprietary Software - All Rights Reserved**
 
-Copyright (c) 2025 Auri Project
+Copyright (c) 2026 Auri Project
 
 This software and associated documentation files (the "Software") are proprietary and confidential. Unauthorized copying, modification, distribution, or use of this Software, via any medium, is strictly prohibited without prior written permission from the copyright holder.
 

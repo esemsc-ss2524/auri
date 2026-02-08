@@ -1254,4 +1254,4 @@ MIT License - see LICENSE file for details
 
 ---
 
-**Last Updated:** February 2025
+**Last Updated:** February 2026
